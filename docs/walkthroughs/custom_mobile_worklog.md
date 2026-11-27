@@ -13,7 +13,8 @@
 | 提交哈希 | 提交说明 | 主要改动 |
 | :--- | :--- | :--- |
 | `adc7d1b` | `feat: initialize standalone CrossDesk Pro Android repository` | 剥离桌面/iOS/CLI/Docker 杂项建独立干净仓库；改独立包名 `cn.crossdesk.mobile.pro`；修复 `ThumbSplitMouseOverlay` 编译报错，云端首次绿标过包 |
-| `(最新)` | `feat(android): 1:1复刻UU实体虚拟大鼠标拖动光标联动、默认使用系统原生光标并自动发布GitHub Release` | 默认关闭本地假白箭头改用系统原生光标（设置可切换）；1:1 复刻 UU 冰白+天蓝实体虚拟大鼠标，拖动下半区带动光标直达四角；CI 自动发布 `latest` Release |
+| `7cc8dfa` | `feat(android): 1:1复刻UU实体虚拟大鼠标拖动光标联动、默认使用系统原生光标并自动发布GitHub Release` | 1:1 复刻 UU 冰白+天蓝实体虚拟大鼠标，拖动下半区带动光标直达四角；CI 自动发布 `latest` Release |
+| `(最新)` | `fix(android): 恢复默认显示远程指针并接入cursor_state实时同步系统光标形态与自动避重影` | 解析桌面端下发的 `cursor_state`，实时绘制箭头/小手/输入条/缩放双向箭头等系统形态，并在视频自带光标时自动避重影 |
 | `8a19aea` | `feat(android): 添加夜间深色主题、侧边快捷栏、实时状态浮层及指纹解锁` | 深色主题、右侧常驻快捷栏、左上角性能浮层、Keystore+指纹解锁 |
 | `05af513` | `fix(android): 移除原生 BiometricPrompt 不存在的常量引用` | 修复原生 SDK 编译报错，Cloud CI 一次通过 |
 | `2fbe761` | `feat(android): 复刻 UU 远程三模式键盘（输入法/快捷键/两页电脑键盘及组合键模式）` | 1:1 复刻三段式顶部标签栏、5 列快捷键网格、两页电脑键盘 |

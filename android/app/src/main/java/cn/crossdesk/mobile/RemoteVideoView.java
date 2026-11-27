@@ -18,6 +18,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
+import org.json.JSONObject;
 
 @android.annotation.SuppressLint("ViewConstructor") // Constructed only with a live session, never from XML.
 final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callback {
@@ -53,12 +54,33 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private int twoFingerMaxCount;
     private boolean twoFingerMoved;
     private boolean pointerAcceleration = true;
-    private boolean showLocalCursor = false;
+    private boolean showLocalCursor = true;
+    private int remoteCursorShape = 0;
+    private int remoteCursorRenderMode = 0;
+    private boolean remoteCursorVisible = true;
     private long lastRelativeMoveTime;
     private boolean singleFingerScrolling, twoFingerScrolling;
     void setRelative(boolean value) { releaseMouse(); relative=value; }
     void setPointerAcceleration(boolean value) { pointerAcceleration = value; }
     void setShowLocalCursor(boolean value) { showLocalCursor = value; cursor.invalidate(); }
+    void updateRemoteCursorState(JSONObject cursorState, int currentDisplay) {
+        if (cursorState == null) return;
+        remoteCursorRenderMode = cursorState.optInt("render_mode", 0);
+        remoteCursorVisible = cursorState.optBoolean("visible", true);
+        remoteCursorShape = cursorState.optInt("shape", 0);
+        if (cursorState.optBoolean("position_update", false)
+                && cursorState.optBoolean("position_valid", false)
+                && cursorState.optInt("display_id", currentDisplay) == currentDisplay
+                && !dragging && !longPressArmed && !mouseInput.hasVirtualButton()) {
+            double cx = cursorState.optDouble("x", x);
+            double cy = cursorState.optDouble("y", y);
+            if (Double.isFinite(cx) && Double.isFinite(cy)) {
+                x = Math.max(0f, Math.min(1f, (float) cx));
+                y = Math.max(0f, Math.min(1f, (float) cy));
+            }
+        }
+        cursor.invalidate();
+    }
     void setViewOnly(boolean value) {
         viewOnly = value;
         if (value) releaseMouse();
@@ -451,18 +473,36 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final class Cursor extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path arrow = new Path();
-        private final float arrowWidth = 12, arrowHeight = 15;
+        private final Path pointerHand = new Path();
+        private final float arrowWidth = 14, arrowHeight = 18;
         Cursor(Context context) {
             super(context); setClickable(true); setContentDescription(L10n.tr("远程桌面触控区域"));
-            // Match the iOS RemoteCursorArrowShape in density-independent units.
-            arrow.moveTo(arrowWidth*.08f,arrowHeight*.04f);
-            arrow.lineTo(arrowWidth*.08f,arrowHeight*.78f);
-            arrow.lineTo(arrowWidth*.34f,arrowHeight*.60f);
-            arrow.lineTo(arrowWidth*.55f,arrowHeight*.94f);
-            arrow.lineTo(arrowWidth*.73f,arrowHeight*.84f);
-            arrow.lineTo(arrowWidth*.52f,arrowHeight*.51f);
-            arrow.lineTo(arrowWidth*.88f,arrowHeight*.49f);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            // High-contrast default arrow cursor anchored at tip (0, 0).
+            arrow.moveTo(0f, 0f);
+            arrow.lineTo(0f, arrowHeight * 0.78f);
+            arrow.lineTo(arrowWidth * 0.28f, arrowHeight * 0.59f);
+            arrow.lineTo(arrowWidth * 0.50f, arrowHeight * 0.94f);
+            arrow.lineTo(arrowWidth * 0.70f, arrowHeight * 0.84f);
+            arrow.lineTo(arrowWidth * 0.47f, arrowHeight * 0.50f);
+            arrow.lineTo(arrowWidth * 0.85f, arrowHeight * 0.48f);
             arrow.close();
+            // Pointing hand cursor anchored at index fingertip (0, 0).
+            pointerHand.moveTo(0f, 0f);
+            pointerHand.lineTo(2.4f, 0.4f);
+            pointerHand.lineTo(2.8f, 6.2f);
+            pointerHand.lineTo(5.6f, 5.6f);
+            pointerHand.lineTo(8.8f, 6.4f);
+            pointerHand.lineTo(10.6f, 7.6f);
+            pointerHand.lineTo(10.2f, 13.8f);
+            pointerHand.lineTo(8.2f, 16.5f);
+            pointerHand.lineTo(2.2f, 16.5f);
+            pointerHand.lineTo(-1.2f, 12.2f);
+            pointerHand.lineTo(-3.2f, 9.4f);
+            pointerHand.lineTo(-1.8f, 7.8f);
+            pointerHand.lineTo(0f, 9.2f);
+            pointerHand.close();
         }
         // GestureDetector calls performClick only after resolving tap vs drag/long press.
         @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -470,14 +510,69 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         @Override public boolean performClick() { super.performClick(); click(1, 2); return true; }
         @Override protected void onDraw(Canvas canvas) {
             if (!showLocalCursor) return;
+            // RenderMode 2 means the video stream already embeds the OS cursor.
+            if (remoteCursorRenderMode == 2) return;
+            if (remoteCursorRenderMode == 1 && !remoteCursorVisible && remoteCursorShape == 1) return;
             int saved=canvas.save();
             canvas.translate(viewport.left()+x*viewport.width(),viewport.top()+y*viewport.height());
             float density=getResources().getDisplayMetrics().density;canvas.scale(density,density);
-            // Anchor the arrow tip to the same normalized coordinate sent to the desktop.
-            canvas.translate(-arrowWidth*.08f,-arrowHeight*.04f);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.75f);paint.setColor(Color.BLACK);canvas.drawPath(arrow,paint);
-            paint.setStyle(Paint.Style.FILL);paint.setColor(Color.WHITE);canvas.drawPath(arrow,paint);
+            switch (remoteCursorShape) {
+                case 7: // text I-beam
+                    drawStrokeAndFillLine(canvas, -3.5f, -8f, 3.5f, -8f);
+                    drawStrokeAndFillLine(canvas, -3.5f, 8f, 3.5f, 8f);
+                    drawStrokeAndFillLine(canvas, 0f, -8f, 0f, 8f);
+                    break;
+                case 3: // pointer hand
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.9f); paint.setColor(Color.BLACK); canvas.drawPath(pointerHand, paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); canvas.drawPath(pointerHand, paint);
+                    break;
+                case 6: // crosshair
+                    drawStrokeAndFillLine(canvas, -7f, 0f, 7f, 0f);
+                    drawStrokeAndFillLine(canvas, 0f, -7f, 0f, 7f);
+                    break;
+                case 15: case 18: case 20: case 24: // horizontal resize
+                    drawDoubleArrow(canvas, 0f);
+                    break;
+                case 16: case 17: case 19: case 25: // vertical resize
+                    drawDoubleArrow(canvas, 90f);
+                    break;
+                case 21: case 23: case 26: // nesw diagonal resize
+                    drawDoubleArrow(canvas, -45f);
+                    break;
+                case 22: case 27: // nwse diagonal resize
+                    drawDoubleArrow(canvas, 45f);
+                    break;
+                case 10: case 13: case 14: // 4-way move / grab
+                    drawDoubleArrow(canvas, 0f);
+                    drawDoubleArrow(canvas, 90f);
+                    break;
+                case 11: case 12: // not_allowed / no_drop
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setStrokeWidth(3.2f); paint.setColor(Color.BLACK); canvas.drawCircle(0f, 0f, 6.5f, paint);
+                    paint.setStrokeWidth(1.6f); paint.setColor(Color.WHITE); canvas.drawCircle(0f, 0f, 6.5f, paint);
+                    drawStrokeAndFillLine(canvas, -4.4f, -4.4f, 4.4f, 4.4f);
+                    break;
+                default: // classic arrow
+                    paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.9f); paint.setColor(Color.BLACK); canvas.drawPath(arrow, paint);
+                    paint.setStyle(Paint.Style.FILL); paint.setColor(Color.WHITE); canvas.drawPath(arrow, paint);
+                    break;
+            }
             canvas.restoreToCount(saved);
+        }
+        private void drawStrokeAndFillLine(Canvas canvas, float x1, float y1, float x2, float y2) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(3.1f); paint.setColor(Color.BLACK); canvas.drawLine(x1, y1, x2, y2, paint);
+            paint.setStrokeWidth(1.5f); paint.setColor(Color.WHITE); canvas.drawLine(x1, y1, x2, y2, paint);
+        }
+        private void drawDoubleArrow(Canvas canvas, float degrees) {
+            canvas.save();
+            if (degrees != 0f) canvas.rotate(degrees);
+            drawStrokeAndFillLine(canvas, -7.5f, 0f, 7.5f, 0f);
+            drawStrokeAndFillLine(canvas, -7.5f, 0f, -4.5f, -3f);
+            drawStrokeAndFillLine(canvas, -7.5f, 0f, -4.5f, 3f);
+            drawStrokeAndFillLine(canvas, 7.5f, 0f, 4.5f, -3f);
+            drawStrokeAndFillLine(canvas, 7.5f, 0f, 4.5f, 3f);
+            canvas.restore();
         }
     }
 }

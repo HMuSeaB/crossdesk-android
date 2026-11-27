@@ -567,7 +567,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls.setVirtualMouseMode(preferences.getInt("virtualMouseMode",VirtualMouseBar.MODE_EXPANDED));
         controls.setConnectedTime(sessionConnectedAt);
         video.setPointerAcceleration(preferences.getBoolean("pointerAcceleration",true));
-        video.setShowLocalCursor(preferences.getBoolean("showLocalCursor",false));
+        video.setShowLocalCursor(preferences.getBoolean("showRemotePointer",true));
         video.viewportListener=controls::onViewportRectChanged;
         privacyChanged();
         video.remoteFocusChanged=()->{if(controls!=null)controls.resetKeyboardContext();};
@@ -610,9 +610,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         LinearLayout accelRow=row();accelRow.setPadding(dp(16),dp(10),dp(16),dp(10));accelRow.addView(text(L10n.tr("自然指针加速"),16,false),new LinearLayout.LayoutParams(0,-2,1));
         Switch accelSwitch=new Switch(this);accelSwitch.setContentDescription(L10n.tr("自然指针加速"));accelSwitch.setChecked(preferences.getBoolean("pointerAcceleration",true));accelSwitch.setOnCheckedChangeListener((button,checked)->preferences.edit().putBoolean("pointerAcceleration",checked).apply());accelRow.addView(accelSwitch);mouse.addView(accelRow);
         ui.divider(mouse);
-        LinearLayout localCursorRow=row();localCursorRow.setPadding(dp(16),dp(10),dp(16),dp(10));localCursorRow.addView(text(L10n.tr("显示本地辅助光标"),16,false),new LinearLayout.LayoutParams(0,-2,1));
-        Switch localCursorSwitch=new Switch(this);localCursorSwitch.setContentDescription(L10n.tr("显示本地辅助光标"));localCursorSwitch.setChecked(preferences.getBoolean("showLocalCursor",false));localCursorSwitch.setOnCheckedChangeListener((button,checked)->preferences.edit().putBoolean("showLocalCursor",checked).apply());localCursorRow.addView(localCursorSwitch);mouse.addView(localCursorRow);
-        footer(content,L10n.tr("自然加速默认开启；本地辅助光标默认关闭，直接使用电脑端系统原生光标（无重影）。"));
+        LinearLayout localCursorRow=row();localCursorRow.setPadding(dp(16),dp(10),dp(16),dp(10));localCursorRow.addView(text(L10n.tr("显示远程指针（自动避重影）"),16,false),new LinearLayout.LayoutParams(0,-2,1));
+        Switch localCursorSwitch=new Switch(this);localCursorSwitch.setContentDescription(L10n.tr("显示远程指针（自动避重影）"));localCursorSwitch.setChecked(preferences.getBoolean("showRemotePointer",true));localCursorSwitch.setOnCheckedChangeListener((button,checked)->preferences.edit().putBoolean("showRemotePointer",checked).apply());localCursorRow.addView(localCursorSwitch);mouse.addView(localCursorRow);
+        footer(content,L10n.tr("自然加速默认开启；远程指针默认开启，同步显示箭头/小手/输入条等电脑光标形态，若视频流自带光标则自动隐藏防重影。"));
         LinearLayout picture=section(content,L10n.tr("画面偏好"),MobileUi.SETTINGS_CARD_RADIUS);picture.setPadding(dp(12),dp(12),dp(12),dp(12));int preference=Math.max(0,Math.min(2,preferences.getInt("videoPreference",1)));
         picture.addView(segments(RemoteVideoSettings.preferences(),preference,true,index->preferences.edit().putInt("videoPreference",index).apply()));ui.gap(content,28);
         LinearLayout direction=section(content,L10n.tr("屏幕方向"),MobileUi.SETTINGS_CARD_RADIUS);LinearLayout directionRow=row();directionRow.setPadding(dp(16),dp(10),dp(16),dp(10));directionRow.addView(text(L10n.tr("连接建立后锁定横屏"),16,false),new LinearLayout.LayoutParams(0,-2,1));
@@ -1187,6 +1187,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             if(!displayResolutions.pending)cancelDisplayResolutionTimeout();
             if(controls!=null)controls.displayResolutions(displayResolutions,selectedDisplay);
             if(message.optInt("type",-1)==16)return;
+        }
+        if(message.optInt("type",-1)==8){
+            JSONObject cs=message.optJSONObject("cursor_state");
+            if(cs!=null&&video!=null)video.updateRemoteCursorState(cs,selectedDisplay);
+            return;
         }
         if(message.optInt("type",-1)==5){JSONObject service=message.optJSONObject("service_status");remoteServiceAvailable=service!=null&&service.optBoolean("available",false);return;}
         if(message.optInt("type",-1)==12){if(!ready)return;videoSettings.receive(message);if(!videoSettings.pending)cancelVideoSettingsTimeout();if(controls!=null)controls.videoSettings(videoSettings);return;}
