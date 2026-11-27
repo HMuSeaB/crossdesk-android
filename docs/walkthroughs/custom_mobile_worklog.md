@@ -1,8 +1,9 @@
 # CrossDesk Android 客户端魔改工作日志
 
-> **仓库地址**：`https://github.com/HMuSeaB/crossdesk`（Fork 自 `kunkundi/crossdesk`）  
-> **工作分支**：`custom-mobile`（本地对应 `mcp` 分支）  
-> **构建方式**：GitHub Actions 云端自动编译（`.github/workflows/build-android.yml`），本地零内存构建占用  
+> **仓库地址**：`https://github.com/HMuSeaB/crossdesk-android`（独立精简版，基于 `kunkundi/crossdesk`）
+> **工作分支**：`main`
+> **包名 / 应用名**：`cn.crossdesk.mobile.pro` / `CrossDesk Pro`（可与官方版共存）
+> **构建方式**：GitHub Actions 云端自动编译（`.github/workflows/build-android.yml`）并自动发布到 `latest` Release
 > **兼容性**：仅修改 Android 客户端 Java/资源层，**100% 兼容电脑端官方 `v1.7.7` 服务端**
 
 ---
@@ -11,6 +12,8 @@
 
 | 提交哈希 | 提交说明 | 主要改动 |
 | :--- | :--- | :--- |
+| `adc7d1b` | `feat: initialize standalone CrossDesk Pro Android repository` | 剥离桌面/iOS/CLI/Docker 杂项建独立干净仓库；改独立包名 `cn.crossdesk.mobile.pro`；修复 `ThumbSplitMouseOverlay` 编译报错，云端首次绿标过包 |
+| `(最新)` | `feat(android): 1:1复刻UU实体虚拟大鼠标拖动光标联动、默认使用系统原生光标并自动发布GitHub Release` | 默认关闭本地假白箭头改用系统原生光标（设置可切换）；1:1 复刻 UU 冰白+天蓝实体虚拟大鼠标，拖动下半区带动光标直达四角；CI 自动发布 `latest` Release |
 | `8a19aea` | `feat(android): 添加夜间深色主题、侧边快捷栏、实时状态浮层及指纹解锁` | 深色主题、右侧常驻快捷栏、左上角性能浮层、Keystore+指纹解锁 |
 | `05af513` | `fix(android): 移除原生 BiometricPrompt 不存在的常量引用` | 修复原生 SDK 编译报错，Cloud CI 一次通过 |
 | `2fbe761` | `feat(android): 复刻 UU 远程三模式键盘（输入法/快捷键/两页电脑键盘及组合键模式）` | 1:1 复刻三段式顶部标签栏、5 列快捷键网格、两页电脑键盘 |

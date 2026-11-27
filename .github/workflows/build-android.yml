@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -254,3 +254,24 @@ jobs:
           name: crossdesk-pro-arm64-debug-${{ steps.package.outputs.version }}
           path: ${{ runner.temp }}/crossdesk-pro/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish latest GitHub Release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+          DEBUG_DIR: ${{ runner.temp }}/crossdesk-pro/debug
+        run: |
+          APK_PATH="$(ls "${DEBUG_DIR}"/*.apk | head -n 1)"
+          LATEST_COPY="${DEBUG_DIR}/crossdesk-pro-latest-debug.apk"
+          cp "${APK_PATH}" "${LATEST_COPY}"
+          NOTES="CrossDesk Pro Android (${VERSION}) — 自动构建可直装测试包（arm64，固定调试签名，兼容官方 v1.7.7 桌面端）。"
+          if gh release view latest >/dev/null 2>&1; then
+            for OLD_ASSET in $(gh release view latest --json assets --jq '.assets[].name' | grep '^crossdesk-pro-arm64-debug-.*\.apk$' || true); do
+              gh release delete-asset latest "${OLD_ASSET}" --yes || true
+            done
+            gh release edit latest --target main --title "CrossDesk Pro Latest (${VERSION})" --notes "${NOTES}"
+            gh release upload latest "${APK_PATH}" "${LATEST_COPY}" --clobber
+          else
+            gh release create latest "${APK_PATH}" "${LATEST_COPY}" --target main --title "CrossDesk Pro Latest (${VERSION})" --notes "${NOTES}"
+          fi

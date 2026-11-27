@@ -685,6 +685,10 @@ final class SessionControls extends FrameLayout {
                         longPressed = false;
                         handle.removeCallbacks(longPressTask);
                         if (longPress != null) handle.postDelayed(longPressTask, 500);
+                        if (target == mouseBar && handle == mouseBar.dragHandle) {
+                            mouseBar.setDragActive(true);
+                            actions.moveCursorTo(originX - ui.dp(8), originY - ui.dp(8));
+                        }
                         break;
                     case MotionEvent.ACTION_MOVE:
                         if (event.getPointerId(0) != pointer) break;
@@ -701,18 +705,23 @@ final class SessionControls extends FrameLayout {
                         } else {
                             mouseX = x; mouseY = y;
                             positionMouse();
+                            if (target == mouseBar && handle == mouseBar.dragHandle) {
+                                actions.moveCursorTo(originX + dx - ui.dp(8), originY + dy - ui.dp(8));
+                            }
                         }
                         break;
                     case MotionEvent.ACTION_POINTER_UP:
                     case MotionEvent.ACTION_UP:
                         if (event.getPointerId(event.getActionIndex()) == pointer) {
                             handle.removeCallbacks(longPressTask);
+                            if (target == mouseBar && handle == mouseBar.dragHandle) mouseBar.setDragActive(false);
                             if (!moved && !longPressed && tap != null) v.performClick();
                             pointer = -1;
                         }
                         break;
                     case MotionEvent.ACTION_CANCEL:
                         handle.removeCallbacks(longPressTask);
+                        if (target == mouseBar && handle == mouseBar.dragHandle) mouseBar.setDragActive(false);
                         pointer = -1;
                         break;
                 }

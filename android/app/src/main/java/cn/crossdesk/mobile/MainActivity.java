@@ -567,6 +567,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls.setVirtualMouseMode(preferences.getInt("virtualMouseMode",VirtualMouseBar.MODE_EXPANDED));
         controls.setConnectedTime(sessionConnectedAt);
         video.setPointerAcceleration(preferences.getBoolean("pointerAcceleration",true));
+        video.setShowLocalCursor(preferences.getBoolean("showLocalCursor",false));
         video.viewportListener=controls::onViewportRectChanged;
         privacyChanged();
         video.remoteFocusChanged=()->{if(controls!=null)controls.resetKeyboardContext();};
@@ -608,7 +609,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         ui.divider(mouse);
         LinearLayout accelRow=row();accelRow.setPadding(dp(16),dp(10),dp(16),dp(10));accelRow.addView(text(L10n.tr("自然指针加速"),16,false),new LinearLayout.LayoutParams(0,-2,1));
         Switch accelSwitch=new Switch(this);accelSwitch.setContentDescription(L10n.tr("自然指针加速"));accelSwitch.setChecked(preferences.getBoolean("pointerAcceleration",true));accelSwitch.setOnCheckedChangeListener((button,checked)->preferences.edit().putBoolean("pointerAcceleration",checked).apply());accelRow.addView(accelSwitch);mouse.addView(accelRow);
-        footer(content,L10n.tr("默认开启。相对模式下慢滑精细定位、快甩跨屏直达；关闭则为标准 1:1 线性移动。"));
+        ui.divider(mouse);
+        LinearLayout localCursorRow=row();localCursorRow.setPadding(dp(16),dp(10),dp(16),dp(10));localCursorRow.addView(text(L10n.tr("显示本地辅助光标"),16,false),new LinearLayout.LayoutParams(0,-2,1));
+        Switch localCursorSwitch=new Switch(this);localCursorSwitch.setContentDescription(L10n.tr("显示本地辅助光标"));localCursorSwitch.setChecked(preferences.getBoolean("showLocalCursor",false));localCursorSwitch.setOnCheckedChangeListener((button,checked)->preferences.edit().putBoolean("showLocalCursor",checked).apply());localCursorRow.addView(localCursorSwitch);mouse.addView(localCursorRow);
+        footer(content,L10n.tr("自然加速默认开启；本地辅助光标默认关闭，直接使用电脑端系统原生光标（无重影）。"));
         LinearLayout picture=section(content,L10n.tr("画面偏好"),MobileUi.SETTINGS_CARD_RADIUS);picture.setPadding(dp(12),dp(12),dp(12),dp(12));int preference=Math.max(0,Math.min(2,preferences.getInt("videoPreference",1)));
         picture.addView(segments(RemoteVideoSettings.preferences(),preference,true,index->preferences.edit().putInt("videoPreference",index).apply()));ui.gap(content,28);
         LinearLayout direction=section(content,L10n.tr("屏幕方向"),MobileUi.SETTINGS_CARD_RADIUS);LinearLayout directionRow=row();directionRow.setPadding(dp(16),dp(10),dp(16),dp(10));directionRow.addView(text(L10n.tr("连接建立后锁定横屏"),16,false),new LinearLayout.LayoutParams(0,-2,1));

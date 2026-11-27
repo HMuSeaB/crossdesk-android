@@ -19,7 +19,7 @@ import android.widget.TextView;
 @SuppressLint("ViewConstructor")
 final class VirtualMouseBar extends LinearLayout {
     static final int MODE_EXPANDED = 0, MODE_THUMB_SPLIT = 1, MODE_MINI = 2;
-    static final int WIDTH_DP = 164, HEIGHT_DP = 74, MINI_DP = 40;
+    static final int WIDTH_DP = 138, HEIGHT_DP = 136, MINI_DP = 40;
     final FrameLayout dragHandle;
     final View miniOrb;
     private final LinearLayout expandedPanel;
@@ -38,49 +38,126 @@ final class VirtualMouseBar extends LinearLayout {
                     if (keys[1] instanceof WheelKey) ((WheelKey) keys[1]).advance(delta);
                 });
         setOrientation(VERTICAL);
+        setClipChildren(false);
+        setClipToPadding(false);
         setMotionEventSplittingEnabled(true);
 
-        expandedPanel = ui.column();
-        GradientDrawable shell = ui.background(MobileUi.SURFACE, 18);
-        shell.setStroke(ui.dp(.5f), MobileUi.LINE);
-        expandedPanel.setBackground(shell);
+        expandedPanel = ui.row();
+        expandedPanel.setGravity(Gravity.TOP);
+        expandedPanel.setClipChildren(false);
+        expandedPanel.setClipToPadding(false);
         expandedPanel.setMotionEventSplittingEnabled(true);
 
-        LinearLayout header = ui.row();
-        header.setPadding(ui.dp(4), 0, ui.dp(2), 0);
-        TextView thumbModeBtn = ui.text(L10n.tr("双球"), 10, true);
+        FrameLayout mouseBody = new FrameLayout(ui.context);
+        GradientDrawable bodyBg = ui.background(0xE8E4ECFA, 34);
+        bodyBg.setStroke(ui.dp(1.5f), 0xCC5A6578);
+        mouseBody.setBackground(bodyBg);
+        mouseBody.setClipToOutline(true);
+        mouseBody.setElevation(ui.dp(6));
+
+        LinearLayout topKeys = ui.row();
+        topKeys.setMotionEventSplittingEnabled(true);
+        keys[0] = key(L10n.tr("鼠标左键，按住并拖动，松开结束拖拽"), 0);
+        keys[2] = key(L10n.tr("鼠标右键，按住并拖动，松开结束拖拽"), 2);
+        topKeys.addView(keys[0], new LayoutParams(0, ui.dp(68), 1));
+        topKeys.addView(keys[2], new LayoutParams(0, ui.dp(68), 1));
+        mouseBody.addView(topKeys, new FrameLayout.LayoutParams(ui.dp(104), ui.dp(68), Gravity.TOP));
+
+        dragHandle = new FrameLayout(ui.context);
+        dragHandle.setContentDescription(L10n.tr("拖动虚拟鼠标并移动指针"));
+        mouseBody.addView(dragHandle, new FrameLayout.LayoutParams(ui.dp(104), ui.dp(68), Gravity.BOTTOM));
+
+        View hLine = new View(ui.context);
+        hLine.setBackgroundColor(0xCC5A6578);
+        FrameLayout.LayoutParams hLp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.max(2, ui.dp(1.2f)), Gravity.TOP);
+        hLp.topMargin = ui.dp(68);
+        mouseBody.addView(hLine, hLp);
+
+        View vLine = new View(ui.context);
+        vLine.setBackgroundColor(0xCC5A6578);
+        mouseBody.addView(vLine, new FrameLayout.LayoutParams(Math.max(2, ui.dp(1.2f)), ui.dp(68), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+
+        LinearLayout wheelBox = new LinearLayout(ui.context);
+        wheelBox.setOrientation(VERTICAL);
+        wheelBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        GradientDrawable wheelBg = ui.background(0xF5F4F7FC, 12);
+        wheelBg.setStroke(ui.dp(1.2f), 0xCC5A6578);
+        wheelBox.setBackground(wheelBg);
+        wheelBox.setClipToOutline(true);
+
+        TextView upArrow = ui.text("▲", 8, true);
+        upArrow.setTextColor(0xCC4A5568);
+        upArrow.setGravity(Gravity.CENTER);
+        upArrow.setClickable(true);
+        upArrow.setOnClickListener(v -> {
+            if (keys[1] instanceof WheelKey) ((WheelKey) keys[1]).advance(-ui.dp(10));
+            input.scroll(1);
+        });
+        wheelBox.addView(upArrow, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(14)));
+
+        keys[1] = key(L10n.tr("鼠标滚轮，上下滑动，可滑出按键范围"), 1);
+        wheelBox.addView(keys[1], new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+
+        TextView downArrow = ui.text("▼", 8, true);
+        downArrow.setTextColor(0xCC4A5568);
+        downArrow.setGravity(Gravity.CENTER);
+        downArrow.setClickable(true);
+        downArrow.setOnClickListener(v -> {
+            if (keys[1] instanceof WheelKey) ((WheelKey) keys[1]).advance(ui.dp(10));
+            input.scroll(-1);
+        });
+        wheelBox.addView(downArrow, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(14)));
+
+        FrameLayout.LayoutParams wheelLp = new FrameLayout.LayoutParams(ui.dp(24), ui.dp(54), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        wheelLp.topMargin = ui.dp(8);
+        mouseBody.addView(wheelBox, wheelLp);
+
+        TextView dragBadge = ui.text("=", 13, true);
+        dragBadge.setTextColor(0xCC4A5568);
+        dragBadge.setGravity(Gravity.CENTER);
+        GradientDrawable badgeBg = ui.background(0xF5F4F7FC, 7);
+        badgeBg.setStroke(ui.dp(1.2f), 0xCC5A6578);
+        dragBadge.setBackground(badgeBg);
+        dragBadge.setClickable(false);
+        dragBadge.setFocusable(false);
+        FrameLayout.LayoutParams badgeLp = new FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        badgeLp.topMargin = ui.dp(64);
+        mouseBody.addView(dragBadge, badgeLp);
+
+        expandedPanel.addView(mouseBody, new LayoutParams(ui.dp(104), ui.dp(136)));
+
+        LinearLayout sideActions = ui.column();
+        sideActions.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        TextView collapseBtn = ui.text("×", 14, true);
+        collapseBtn.setTextColor(Color.WHITE);
+        collapseBtn.setGravity(Gravity.CENTER);
+        collapseBtn.setContentDescription(L10n.tr("收起为迷你鼠标"));
+        GradientDrawable closeBg = ui.background(0xCC2C2C32, 14);
+        closeBg.setStroke(ui.dp(1f), 0x80FFFFFF);
+        collapseBtn.setBackground(closeBg);
+        collapseBtn.setElevation(ui.dp(4));
+        collapseBtn.setOnClickListener(v -> setMode(MODE_MINI));
+        sideActions.addView(collapseBtn, new LayoutParams(ui.dp(28), ui.dp(28)));
+
+        TextView thumbModeBtn = ui.text(L10n.tr("双"), 11, true);
         thumbModeBtn.setTextColor(MobileUi.BLUE);
         thumbModeBtn.setGravity(Gravity.CENTER);
         thumbModeBtn.setContentDescription(L10n.tr("切换为极简双拇指鼠标"));
-        GradientDrawable thumbChip = ui.background(0x283A8BFF, 10);
-        thumbChip.setStroke(ui.dp(.5f), 0x803A8BFF);
-        thumbModeBtn.setBackground(thumbChip);
+        GradientDrawable thumbBg = ui.background(0xCC2C2C32, 14);
+        thumbBg.setStroke(ui.dp(1f), 0x993A8BFF);
+        thumbModeBtn.setBackground(thumbBg);
+        thumbModeBtn.setElevation(ui.dp(4));
         thumbModeBtn.setOnClickListener(v -> setMode(MODE_THUMB_SPLIT));
-        header.addView(thumbModeBtn, new LayoutParams(ui.dp(38), ui.dp(20)));
+        LayoutParams thumbLp = new LayoutParams(ui.dp(28), ui.dp(28));
+        thumbLp.topMargin = ui.dp(10);
+        sideActions.addView(thumbModeBtn, thumbLp);
 
-        dragHandle = new FrameLayout(ui.context);
-        dragHandle.setContentDescription(L10n.tr("拖动虚拟鼠标面板"));
-        View grip = new View(ui.context);
-        grip.setBackground(ui.background(MobileUi.SECONDARY, 2));
-        dragHandle.addView(grip, new FrameLayout.LayoutParams(ui.dp(28), ui.dp(3), Gravity.CENTER));
-        header.addView(dragHandle, new LayoutParams(0, ui.dp(24), 1));
+        LayoutParams sideLp = new LayoutParams(ui.dp(28), LayoutParams.WRAP_CONTENT);
+        sideLp.leftMargin = ui.dp(6);
+        sideLp.topMargin = ui.dp(14);
+        expandedPanel.addView(sideActions, sideLp);
 
-        TextView collapseBtn = ui.text("×", 14, true);
-        collapseBtn.setTextColor(MobileUi.SECONDARY);
-        collapseBtn.setGravity(Gravity.CENTER);
-        collapseBtn.setContentDescription(L10n.tr("收起为迷你鼠标"));
-        collapseBtn.setOnClickListener(v -> setMode(MODE_MINI));
-        header.addView(collapseBtn, new LayoutParams(ui.dp(28), ui.dp(24)));
-        expandedPanel.addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(24)));
-
-        LinearLayout row = ui.row();
-        row.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-        row.setMotionEventSplittingEnabled(true);
-        expandedPanel.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(50)));
-        keys[0] = key(L10n.tr("鼠标左键，按住并拖动，松开结束拖拽"), 0);
-        keys[1] = key(L10n.tr("鼠标滚轮，上下滑动，可滑出按键范围"), 1);
-        keys[2] = key(L10n.tr("鼠标右键，按住并拖动，松开结束拖拽"), 2);
-        for (TextView key : keys) row.addView(key, new LayoutParams(0, ui.dp(46), 1));
         addView(expandedPanel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         miniOrb = new MiniMouseOrb(ui);
@@ -90,6 +167,10 @@ final class VirtualMouseBar extends LinearLayout {
 
         input.didCancel = this::resetTouches;
         setContentDescription(L10n.tr("虚拟鼠标"));
+    }
+
+    void setDragActive(boolean active) {
+        dragHandle.setBackgroundColor(active ? 0xE685B8FF : Color.TRANSPARENT);
     }
 
     int mode() { return mode; }
@@ -188,20 +269,22 @@ final class VirtualMouseBar extends LinearLayout {
     }
     private void highlight(TextView key, int index, boolean pressed) {
         key.setPressed(pressed);
-        key.setTextColor(pressed ? Color.WHITE : MobileUi.INK);
-        GradientDrawable face = ui.background(pressed ? MobileUi.BLUE : MobileUi.SURFACE_ELEVATED, 6);
-        float left = ui.dp(index == 0 ? 14 : 6), right = ui.dp(index == 2 ? 14 : 6);
-        face.setCornerRadii(new float[]{left,left,right,right,right,right,left,left});
-        int horizontal = ui.dp(index == 1 ? 13 : 1), vertical = ui.dp(index == 1 ? 7 : 2);
-        key.setBackground(new InsetDrawable(face, horizontal, vertical, horizontal, vertical));
+        if (index == 1) {
+            key.setTextColor(pressed ? MobileUi.BLUE : 0xCC4A5568);
+            key.setBackgroundColor(pressed ? 0x263A8BFF : Color.TRANSPARENT);
+            return;
+        }
+        key.setBackgroundColor(pressed ? 0xE67EB0FF : Color.TRANSPARENT);
     }
     void cancelInput() {
         wheelInertia.stop();
+        setDragActive(false);
         input.releaseAll();
     }
     void resetTouches() {
         generation++;
         wheelInertia.stop();
+        setDragActive(false);
         for (int i=0;i<keys.length;i++) if (keys[i] != null) highlight(keys[i], i, false);
     }
     /** Compact floating mouse icon shown when collapsed. */

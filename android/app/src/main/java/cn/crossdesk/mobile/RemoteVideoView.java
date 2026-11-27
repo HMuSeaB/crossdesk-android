@@ -53,10 +53,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private int twoFingerMaxCount;
     private boolean twoFingerMoved;
     private boolean pointerAcceleration = true;
+    private boolean showLocalCursor = false;
     private long lastRelativeMoveTime;
     private boolean singleFingerScrolling, twoFingerScrolling;
     void setRelative(boolean value) { releaseMouse(); relative=value; }
     void setPointerAcceleration(boolean value) { pointerAcceleration = value; }
+    void setShowLocalCursor(boolean value) { showLocalCursor = value; cursor.invalidate(); }
     void setViewOnly(boolean value) {
         viewOnly = value;
         if (value) releaseMouse();
@@ -235,7 +237,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         return relative && event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE;
     }
     void moveCursorAtViewCoords(float px, float py) {
-        if (viewOnly || !viewport.contains(px, py)) return;
+        if (viewOnly || viewport.width() <= 0 || viewport.height() <= 0) return;
         x = viewport.normalizedX(px);
         y = viewport.normalizedY(py);
         lastX = px; lastY = py;
@@ -467,6 +469,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         @Override public boolean onTouchEvent(MotionEvent event) { return touch(event); }
         @Override public boolean performClick() { super.performClick(); click(1, 2); return true; }
         @Override protected void onDraw(Canvas canvas) {
+            if (!showLocalCursor) return;
             int saved=canvas.save();
             canvas.translate(viewport.left()+x*viewport.width(),viewport.top()+y*viewport.height());
             float density=getResources().getDisplayMetrics().density;canvas.scale(density,density);

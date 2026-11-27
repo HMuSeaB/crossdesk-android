@@ -129,6 +129,7 @@ final class ConfigBackupManager {
         prefs.put("virtualMouseMode", settings.getInt("virtualMouseMode", VirtualMouseBar.MODE_EXPANDED));
         prefs.put("thumbMouseLayout", settings.getString("thumbMouseLayout", ""));
         prefs.put("pointerAcceleration", settings.getBoolean("pointerAcceleration", true));
+        prefs.put("showLocalCursor", settings.getBoolean("showLocalCursor", false));
 
         JSONObject recents = new JSONObject();
         Map<String, ?> allSettings = settings.getAll();
@@ -253,6 +254,7 @@ final class ConfigBackupManager {
                 settingsEditor.putString("thumbMouseLayout", prefObj.optString("thumbMouseLayout", ""));
             }
             settingsEditor.putBoolean("pointerAcceleration", prefObj.optBoolean("pointerAcceleration", true));
+            settingsEditor.putBoolean("showLocalCursor", prefObj.optBoolean("showLocalCursor", false));
         }
 
         int deviceCount = 0;
