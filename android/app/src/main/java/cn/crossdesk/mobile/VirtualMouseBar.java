@@ -140,19 +140,6 @@ final class VirtualMouseBar extends LinearLayout {
         collapseBtn.setOnClickListener(v -> setMode(MODE_MINI));
         sideActions.addView(collapseBtn, new LayoutParams(ui.dp(28), ui.dp(28)));
 
-        TextView thumbModeBtn = ui.text(L10n.tr("双"), 11, true);
-        thumbModeBtn.setTextColor(MobileUi.BLUE);
-        thumbModeBtn.setGravity(Gravity.CENTER);
-        thumbModeBtn.setContentDescription(L10n.tr("切换为极简双拇指鼠标"));
-        GradientDrawable thumbBg = ui.background(0xCC2C2C32, 14);
-        thumbBg.setStroke(ui.dp(1f), 0x993A8BFF);
-        thumbModeBtn.setBackground(thumbBg);
-        thumbModeBtn.setElevation(ui.dp(4));
-        thumbModeBtn.setOnClickListener(v -> setMode(MODE_THUMB_SPLIT));
-        LayoutParams thumbLp = new LayoutParams(ui.dp(28), ui.dp(28));
-        thumbLp.topMargin = ui.dp(10);
-        sideActions.addView(thumbModeBtn, thumbLp);
-
         LayoutParams sideLp = new LayoutParams(ui.dp(28), LayoutParams.WRAP_CONTENT);
         sideLp.leftMargin = ui.dp(6);
         sideLp.topMargin = ui.dp(14);

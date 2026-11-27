@@ -142,7 +142,7 @@ final class SessionControls extends FrameLayout {
         sideBarItems.setGravity(Gravity.CENTER_HORIZONTAL);
         addSideButton(context,"sliders",L10n.tr("操作"),()->{if(menu==null)openMenu("controls");else closeMenu();},actions::mouse);
         addSideButton(context,"keyboard",L10n.tr("键盘"),()->{closeMenu();toggleKeyboard();},null);
-        addSideButton(context,"mouse",L10n.tr("鼠标"),this::cycleVirtualMouseMode,this::toggleMouse);
+        addSideButton(context,"mouse",L10n.tr("鼠标"),this::toggleMouse,this::toggleThumbLayoutEdit);
         addSideButton(context,"display",L10n.tr("桌面"),actions::showDesktop,null);
         addSideButton(context,"windows",L10n.tr("窗口"),actions::showAllWindows,null);
         addSideButton(context,"unlock",L10n.tr("解锁"),actions::unlockWithBiometric,actions::configureUnlockPassword);
@@ -191,7 +191,7 @@ final class SessionControls extends FrameLayout {
         letterboxRightPx=rightGap;
         applyLetterboxDocking(dockChanged);
         renderStatsHud();
-        if(mouseMode==VirtualMouseBar.MODE_THUMB_SPLIT)positionMouse();
+        if(relative&&mouseVisible)positionMouse();
     }
     private void applyLetterboxDocking(boolean dockChanged){
         if(statsHud!=null){
@@ -272,7 +272,13 @@ final class SessionControls extends FrameLayout {
         }
         if(connectedAtElapsedMs>0)statsHud.postDelayed(durationTicker,1000);
     }
-    void setRelative(boolean value){relative=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
+    void setRelative(boolean value){
+        if(relative==value)return;
+        relative=value;
+        cancelMouseInput();
+        positionMouse();
+        if(menu!=null&&menuPage.equals("controls"))openMenu("controls");
+    }
     void setViewOnly(boolean value){
         viewOnly=value;
         if(value){cancelMouseInput();mouseVisible=false;closeKeyboard();positionMouse();}
@@ -286,7 +292,7 @@ final class SessionControls extends FrameLayout {
         if(menu!=null&&menuPage.equals("controls"))openMenu("controls");
     }
     void setVirtualMouseMode(int mode){
-        int normalized=Math.max(VirtualMouseBar.MODE_EXPANDED,Math.min(VirtualMouseBar.MODE_MINI,mode));
+        int normalized = mode == VirtualMouseBar.MODE_MINI ? VirtualMouseBar.MODE_MINI : VirtualMouseBar.MODE_EXPANDED;
         mouseMode=normalized;
         if(mouseBar!=null)mouseBar.setMode(normalized);
         positionMouse();
@@ -311,26 +317,10 @@ final class SessionControls extends FrameLayout {
             if(thumbOverlay!=null)thumbOverlay.resetTouches();
         };
         drag(bar.dragHandle,bar,null,null);
-        drag(bar.miniOrb,bar,()->{
-            if(mouseMode==VirtualMouseBar.MODE_THUMB_SPLIT&&thumbOverlay!=null&&thumbOverlay.isEditingLayout()){
-                thumbOverlay.setEditingLayout(false);
-                Toast.makeText(getContext(),L10n.tr("已锁定极简鼠标按键位置"),Toast.LENGTH_SHORT).show();
-            }else{
-                bar.setMode(VirtualMouseBar.MODE_EXPANDED);
-            }
-        },()->{
-            if(mouseMode==VirtualMouseBar.MODE_THUMB_SPLIT&&thumbOverlay!=null){
-                boolean next=!thumbOverlay.isEditingLayout();
-                thumbOverlay.setEditingLayout(next);
-                Toast.makeText(getContext(),L10n.tr(next?"拖动调整左右键和滚轮位置，点击迷你球锁定":"已锁定极简鼠标按键位置"),Toast.LENGTH_SHORT).show();
-            }
-        });
+        drag(bar.miniOrb,bar,()->bar.setMode(VirtualMouseBar.MODE_EXPANDED),null);
         bar.onLayoutModeChanged=()->{
             mouseMode=bar.mode();
             actions.virtualMouseModeChanged(mouseMode);
-            if(mouseMode!=VirtualMouseBar.MODE_THUMB_SPLIT&&thumbOverlay!=null&&thumbOverlay.isEditingLayout()){
-                thumbOverlay.setEditingLayout(false);
-            }
             ViewGroup.LayoutParams lp=bar.getLayoutParams();
             lp.width=ui.dp(bar.currentWidthDp());
             lp.height=ui.dp(bar.currentHeightDp());
@@ -358,25 +348,16 @@ final class SessionControls extends FrameLayout {
     private void toggleMouse(){
         if(viewOnly){actions.toggleViewOnly();return;}
         cancelMouseInput();mouseVisible=!mouseVisible;
-        if(mouseVisible&&mouseBar!=null&&mouseBar.isCollapsed())mouseBar.setMode(VirtualMouseBar.MODE_EXPANDED);
+        if(mouseVisible&&!relative&&mouseBar!=null&&mouseBar.isCollapsed())mouseBar.setMode(VirtualMouseBar.MODE_EXPANDED);
         closeMenu();positionMouse();
     }
-    private void cycleVirtualMouseMode(){
+    private void toggleThumbLayoutEdit(){
         if(viewOnly){actions.toggleViewOnly();return;}
-        if(!mouseVisible){
-            mouseVisible=true;
-            if(mouseBar!=null)mouseBar.setMode(mouseMode);
-            positionMouse();
-            return;
-        }
-        int next=(mouseMode+1)%3;
-        if(mouseBar!=null)mouseBar.setMode(next);
-    }
-    private void selectVirtualMouseMode(int mode){
-        if(viewOnly){actions.toggleViewOnly();return;}
-        mouseVisible=true;
-        if(mouseBar!=null&&mouseBar.mode()!=mode)mouseBar.setMode(mode);
-        else{mouseMode=mode;actions.virtualMouseModeChanged(mode);positionMouse();if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
+        if(!relative||thumbOverlay==null){toggleMouse();return;}
+        if(!mouseVisible){mouseVisible=true;positionMouse();}
+        boolean next=!thumbOverlay.isEditingLayout();
+        thumbOverlay.setEditingLayout(next);
+        Toast.makeText(getContext(),L10n.tr(next?"拖动调整左右键和滚轮位置，长按「鼠标」锁定":"已锁定指针按键位置"),Toast.LENGTH_SHORT).show();
     }
     private void positionMouse(){
         if(mouseBar==null)return;
@@ -390,18 +371,21 @@ final class SessionControls extends FrameLayout {
             mouseBar.setVisibility(GONE);
             return;
         }
-        if(thumbOverlay!=null){
-            if(mouseMode==VirtualMouseBar.MODE_THUMB_SPLIT){
+        if(relative){
+            mouseBar.setVisibility(GONE);
+            if(thumbOverlay!=null){
                 int keyboardBottom=keyboard.isOpen()&&keyboard.getHeight()>0?Math.max(0,getHeight()-keyboard.getTop()):0;
                 int rightAvoid=(sideBar!=null&&sideBar.getVisibility()==VISIBLE)?Math.max(ui.dp(56),sideBar.getWidth()+ui.dp(12)):ui.dp(56);
                 if(letterboxDocked)rightAvoid=Math.max(rightAvoid,letterboxRightPx);
                 thumbOverlay.updateBounds(getWidth(),getHeight(),keyboardBottom,rightAvoid);
                 thumbOverlay.setVisibility(VISIBLE);
-            }else{
-                if(thumbOverlay.isEditingLayout())thumbOverlay.setEditingLayout(false);
-                thumbOverlay.resetTouches();
-                thumbOverlay.setVisibility(GONE);
             }
+            return;
+        }
+        if(thumbOverlay!=null){
+            if(thumbOverlay.isEditingLayout())thumbOverlay.setEditingLayout(false);
+            thumbOverlay.resetTouches();
+            thumbOverlay.setVisibility(GONE);
         }
         float width=ui.dp(mouseBar.currentWidthDp()),height=ui.dp(mouseBar.currentHeightDp()),gap=ui.dp(6),margin=ui.dp(8);
         float x = Float.isNaN(mouseX) ? getWidth() - width - ui.dp(16) : mouseX;
@@ -456,7 +440,8 @@ final class SessionControls extends FrameLayout {
             scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);body.setPadding(0,0,ui.dp(6),0);
         }
         if(page.equals("controls")){
-            String[] labels={L10n.tr("键盘"),mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"),viewOnly?L10n.tr("退出仅观看"):L10n.tr("仅观看"),L10n.tr("显示器"),L10n.tr("画面设置"),muted?L10n.tr("静音"):L10n.tr("声音"),L10n.tr("发送文件"),L10n.tr("网络状态"),"Ctrl+Alt+Del",L10n.tr("剪贴板"),L10n.tr("隐私屏"),L10n.tr("锁定电脑")};
+            String mouseBtnLabel=relative?(mouseVisible?L10n.tr("隐藏按键"):L10n.tr("指针按键")):(mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"));
+            String[] labels={L10n.tr("键盘"),mouseBtnLabel,viewOnly?L10n.tr("退出仅观看"):L10n.tr("仅观看"),L10n.tr("显示器"),L10n.tr("画面设置"),muted?L10n.tr("静音"):L10n.tr("声音"),L10n.tr("发送文件"),L10n.tr("网络状态"),"Ctrl+Alt+Del",L10n.tr("剪贴板"),L10n.tr("隐私屏"),L10n.tr("锁定电脑")};
             String[] icons={"keyboard","mouse","eye","display","sliders","audio","folder","chart","lock","clipboard","eye","lock"};
             Runnable[] clicks={()->{closeMenu();toggleKeyboard();},this::toggleMouse,actions::toggleViewOnly,actions::display,()->openMenu("video"),actions::mute,actions::sendFile,()->openMenu("network"),actions::secureAttention,actions::clipboard,actions::togglePrivacy,()->{closeMenu();actions.lockWorkstation();}};
             menuColumns=controlColumns();
@@ -485,23 +470,6 @@ final class SessionControls extends FrameLayout {
             modeBar.addView(touchBtn,new LinearLayout.LayoutParams(0,ui.dp(34),1));
             modeBar.addView(cursorBtn,new LinearLayout.LayoutParams(0,ui.dp(34),1));
             body.addView(modeBar,ui.size(-1,40));
-            ui.gap(body,6);
-            LinearLayout mouseModeBar=ui.row();
-            android.graphics.drawable.GradientDrawable mouseModeShell=ui.background(MobileUi.BACKGROUND,10);
-            mouseModeShell.setStroke(ui.dp(.5f),LINE);
-            mouseModeBar.setBackground(mouseModeShell);
-            mouseModeBar.setPadding(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
-            String[] mouseModeLabels={L10n.tr("展开面板"),L10n.tr("双拇指极简"),L10n.tr("迷你球")};
-            for(int i=0;i<mouseModeLabels.length;i++){
-                final int modeIndex=i;
-                boolean selected=mouseVisible&&mouseMode==modeIndex;
-                TextView btn=ui.action(mouseModeLabels[i],selected?Color.WHITE:INK,()->selectVirtualMouseMode(modeIndex));
-                btn.setTextSize(12);btn.setMinHeight(ui.dp(28));btn.setSingleLine();
-                btn.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-                if(selected)btn.setBackground(ui.background(BLUE,8));
-                mouseModeBar.addView(btn,new LinearLayout.LayoutParams(0,ui.dp(28),1));
-            }
-            body.addView(mouseModeBar,ui.size(-1,34));
             privacyFeedback=ui.text("",11,false);privacyFeedback.setTextColor(SECONDARY);privacyFeedback.setPadding(0,ui.dp(7),0,0);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
             ui.gap(body,7);transferLabel=ui.text(transferStatus,11,false);transferLabel.setTextColor(SECONDARY);transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
             saveFileButton=ui.action(L10n.tr("保存收到的文件"),BLUE,actions::saveFile);body.addView(saveFileButton);renderFileStatus();

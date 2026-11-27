@@ -169,22 +169,6 @@ jobs:
               stream.write(f"ANDROID_VERSION_CODE={new_code}\n")
               stream.write(f"ANDROID_ARTIFACT_VERSION=v{ver_name}-b{new_code}-{date_part}\n")
 
-      - name: Restore persistent debug keystore
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: crossdesk-pro-debug-keystore-v1
-
-      - name: Ensure persistent debug keystore exists
-        run: |
-          if [ ! -f ~/.android/debug.keystore ]; then
-            mkdir -p ~/.android
-            keytool -genkeypair -v -keystore ~/.android/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
       - name: Build APKs
         working-directory: android
         run: |
@@ -239,7 +223,7 @@ jobs:
               stream.write(f"version={version}\n")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
               stream.write(f"CrossDesk Pro Android {version}: arm64, API 26+, 16 KB aligned.\n\n"
-                           "Debug APK uses the cached persistent CI debug key so subsequent builds can be installed over existing builds directly.\n")
+                           "Debug APK uses the repository fixed debug.keystore so subsequent builds overwrite-install directly.\n")
 
       - name: Upload unsigned Release APK
         uses: actions/upload-artifact@v6

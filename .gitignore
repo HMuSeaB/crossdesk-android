@@ -5,6 +5,7 @@ android/build/
 android/native/.xmake/
 android/local.properties
 *.keystore
+!android/app/debug.keystore
 *.jks
 __pycache__/
 *.pyc
