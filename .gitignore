@@ -1,0 +1,12 @@
+android/.native/
+android/.gradle/
+android/app/build/
+android/build/
+android/native/.xmake/
+android/local.properties
+*.keystore
+*.jks
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

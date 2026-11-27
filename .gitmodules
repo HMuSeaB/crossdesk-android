@@ -1,0 +1,3 @@
+[submodule "deps/minirtc"]
+	path = deps/minirtc
+	url = https://github.com/kunkundi/minirtc.git
