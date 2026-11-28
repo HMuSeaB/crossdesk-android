@@ -163,6 +163,10 @@ flowchart LR
 
 1. **连接即匹配虚拟屏（`client_display_profile`）**：在 `NativeSession` 就绪握手携带手机安全区像素（横/竖屏）、刷新率与建议 DPI，由 CrossDesk Windows 服务端通过 IddCx 虚拟屏驱动动态生成对应比例副屏并调用系统 DPI 接口（需同步修改 `libs/wire` 与 `apps/desktop`）。
 2. **远端应用快捷启动台（App 资源库）与单窗铺满**：桌面端通过 DataChannel 下发常用软件与当前窗口列表，Android 端侧边栏增加「应用」九宫格抽屉，点击一键前置并最大化当前窗口，对位 `snug` 核心体验。
+3. **隐私屏自定义壁纸与防掉线增强（Windows 桌面端 + 手机端联动）**：
+   - **背景与稳定性修复**：当前 Windows 桌面端在切换分辨率、显示器重选或 DXGI 采集短暂重建时会触发 `CaptureChanged(false)`，导致 `PrivacyController::FailLocked` 立即报 `Capture changed; privacy screen is being turned off` 并退出隐私屏。后续需在桌面端为采集重建增加 2~3 秒宽限防抖（非真实断开时自动重挂遮罩）。
+   - **自定义壁纸（Windows 桌面端优先）**：在桌面端 `ConfigCenter` 增加 `privacy_wallpaper_path` 与缩放模式（铺满裁剪 Cover / 居中适应 Contain / 纯色兜底），由 `privacy_backend_win.cpp` 的遮罩窗口（保持 `WDA_EXCLUDEFROMCAPTURE` 防采集属性）绘制自定义图片及半透明解锁提示角标。
+   - **手机端遥控换壁纸（协议扩展）**：在 Android 端设置/控制菜单中支持选择本地图片，通过 DataChannel 下发至桌面端缓存目录并切换隐私屏壁纸。
 
 ---
 

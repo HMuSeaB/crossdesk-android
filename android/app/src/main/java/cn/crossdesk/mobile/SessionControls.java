@@ -53,9 +53,9 @@ final class SessionControls extends FrameLayout {
             }
         }
     };
-    private LinearLayout sideBar, sideBarItems;
+    private LinearLayout sideBar, sideBarItems, sideUnlockBtn;
     private MobileUi.Icon sideBarToggleIcon;
-    private boolean sideBarExpanded = true;
+    private boolean sideBarExpanded = true, remoteLocked;
     private float mouseX = Float.NaN, mouseY = Float.NaN;
     private boolean mouseVisible = true, pictureInPicture;
     private ScrollView menuScroll;
@@ -145,7 +145,7 @@ final class SessionControls extends FrameLayout {
         addSideButton(context,"mouse",L10n.tr("鼠标"),this::toggleMouse,this::toggleThumbLayoutEdit);
         addSideButton(context,"display",L10n.tr("桌面"),actions::showDesktop,null);
         addSideButton(context,"windows",L10n.tr("窗口"),actions::showAllWindows,null);
-        addSideButton(context,"unlock",L10n.tr("解锁"),actions::unlockWithBiometric,actions::configureUnlockPassword);
+        sideUnlockBtn=addSideButton(context,"unlock",L10n.tr("解锁"),actions::unlockWithBiometric,actions::configureUnlockPassword);
         sideBar.addView(sideBarItems,ui.size(-2,-2));
 
         LayoutParams p=new LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL);
@@ -153,7 +153,7 @@ final class SessionControls extends FrameLayout {
         addView(sideBar,p);
         sideBar.setVisibility(GONE);
     }
-    private void addSideButton(Context context,String iconName,String label,Runnable onClick,Runnable onLongClick){
+    private LinearLayout addSideButton(Context context,String iconName,String label,Runnable onClick,Runnable onLongClick){
         LinearLayout btn=ui.column();
         btn.setGravity(Gravity.CENTER);
         btn.setPadding(ui.dp(4),ui.dp(4),ui.dp(4),ui.dp(4));
@@ -171,6 +171,12 @@ final class SessionControls extends FrameLayout {
         LinearLayout.LayoutParams lp=ui.size(44,-2);
         lp.topMargin=ui.dp(2);
         sideBarItems.addView(btn,lp);
+        return btn;
+    }
+    void setRemoteLocked(boolean locked){
+        if(remoteLocked==locked)return;
+        remoteLocked=locked;
+        if(sideUnlockBtn!=null)sideUnlockBtn.setBackground(ui.background(locked?BLUE:0x00000000,10));
     }
     private void updateSideBarState(){
         if(sideBarItems!=null)sideBarItems.setVisibility(sideBarExpanded?VISIBLE:GONE);

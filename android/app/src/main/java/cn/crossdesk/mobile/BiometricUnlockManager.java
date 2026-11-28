@@ -22,6 +22,8 @@ final class BiometricUnlockManager {
 
     private static final String PREFIX = "win_lock_";
     private final SecretStore secretStore;
+    private boolean promptVisible;
+    private AlertDialog wrongPasswordDialog;
 
     BiometricUnlockManager(SecretStore secretStore) {
         this.secretStore = secretStore;
@@ -54,28 +56,59 @@ final class BiometricUnlockManager {
             dispatchDecrypted(activity, remoteId, callback);
             return;
         }
+        if (promptVisible) return;
         try {
+            promptVisible = true;
             BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
                     .setTitle(L10n.tr("指纹解锁电脑"))
                     .setSubtitle(L10n.tr("验证通过后将自动唤醒屏幕并输入锁屏密码"))
-                    .setNegativeButton(L10n.tr("取消"), activity.getMainExecutor(), (dialog, which) -> {})
+                    .setNegativeButton(L10n.tr("重设密码"), activity.getMainExecutor(), (dialog, which) -> {
+                        promptVisible = false;
+                        showPasswordSetupDialog(activity, remoteId, () -> authenticateAndDispatch(activity, remoteId, callback));
+                    })
                     .build();
             prompt.authenticate(new CancellationSignal(), activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override
                 public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    promptVisible = false;
                     dispatchDecrypted(activity, remoteId, callback);
                 }
 
                 @Override
                 public void onAuthenticationError(int errorCode, CharSequence errString) {
+                    promptVisible = false;
                     if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
-                            && errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) {
+                            && errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                            && errorCode != BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON) {
                         Toast.makeText(activity, errString, Toast.LENGTH_SHORT).show();
                     }
                 }
             });
         } catch (Exception error) {
+            promptVisible = false;
             Toast.makeText(activity, L10n.tr("设备不支持生物识别或未录入指纹"), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void showWrongPasswordDialog(Activity activity, String remoteId, UnlockCallback retryCallback) {
+        if (remoteId == null || remoteId.isEmpty() || activity.isFinishing()) return;
+        if (wrongPasswordDialog != null && wrongPasswordDialog.isShowing()) return;
+        wrongPasswordDialog = new AlertDialog.Builder(activity)
+                .setTitle(L10n.tr("解锁未生效"))
+                .setMessage(L10n.tr("电脑仍处于锁屏状态，可能是保存的锁屏密码有误。是否重新输入密码？"))
+                .setPositiveButton(L10n.tr("重新输入"), (dialog, which) ->
+                        showPasswordSetupDialog(activity, remoteId, () -> {
+                            if (retryCallback != null) dispatchDecrypted(activity, remoteId, retryCallback);
+                        }))
+                .setNegativeButton(L10n.tr("取消"), null)
+                .show();
+    }
+
+    void dismissDialogs() {
+        promptVisible = false;
+        if (wrongPasswordDialog != null) {
+            wrongPasswordDialog.dismiss();
+            wrongPasswordDialog = null;
         }
     }
 
