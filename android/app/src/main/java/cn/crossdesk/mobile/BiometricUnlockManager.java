@@ -23,6 +23,7 @@ final class BiometricUnlockManager {
     private static final String PREFIX = "win_lock_";
     private final SecretStore secretStore;
     private boolean promptVisible;
+    private CancellationSignal activeCancelSignal;
     private AlertDialog wrongPasswordDialog;
 
     BiometricUnlockManager(SecretStore secretStore) {
@@ -59,24 +60,29 @@ final class BiometricUnlockManager {
         if (promptVisible) return;
         try {
             promptVisible = true;
+            CancellationSignal signal = new CancellationSignal();
+            activeCancelSignal = signal;
             BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
                     .setTitle(L10n.tr("指纹解锁电脑"))
                     .setSubtitle(L10n.tr("验证通过后将自动唤醒屏幕并输入锁屏密码"))
                     .setNegativeButton(L10n.tr("重设密码"), activity.getMainExecutor(), (dialog, which) -> {
                         promptVisible = false;
+                        activeCancelSignal = null;
                         showPasswordSetupDialog(activity, remoteId, () -> authenticateAndDispatch(activity, remoteId, callback));
                     })
                     .build();
-            prompt.authenticate(new CancellationSignal(), activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+            prompt.authenticate(signal, activity.getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                 @Override
                 public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                     promptVisible = false;
+                    activeCancelSignal = null;
                     dispatchDecrypted(activity, remoteId, callback);
                 }
 
                 @Override
                 public void onAuthenticationError(int errorCode, CharSequence errString) {
                     promptVisible = false;
+                    activeCancelSignal = null;
                     if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED
                             && errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED) {
                         Toast.makeText(activity, errString, Toast.LENGTH_SHORT).show();
@@ -85,6 +91,7 @@ final class BiometricUnlockManager {
             });
         } catch (Exception error) {
             promptVisible = false;
+            activeCancelSignal = null;
             Toast.makeText(activity, L10n.tr("设备不支持生物识别或未录入指纹"), Toast.LENGTH_SHORT).show();
         }
     }
@@ -105,6 +112,10 @@ final class BiometricUnlockManager {
 
     void dismissDialogs() {
         promptVisible = false;
+        if (activeCancelSignal != null) {
+            activeCancelSignal.cancel();
+            activeCancelSignal = null;
+        }
         if (wrongPasswordDialog != null) {
             wrongPasswordDialog.dismiss();
             wrongPasswordDialog = null;

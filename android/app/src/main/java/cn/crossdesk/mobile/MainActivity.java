@@ -101,9 +101,9 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private Runnable reconnectRunnable;
     private JSONArray displays=new JSONArray();
     private boolean muted,ready,rememberPassword,viewOnly;
-    private boolean remoteServiceAvailable, remoteLocked;
+    private boolean remoteServiceAvailable, remoteLocked, seenUserDesktop;
     private long lastAutoUnlockPromptAt;
-    private Runnable unlockVerifyRunnable;
+    private Runnable unlockVerifyRunnable, autoUnlockRunnable;
     private static final int PICK_FILE=41,SAVE_FILE=42,EXPORT_CONFIG=43,IMPORT_CONFIG=44;
     private final ExecutorService backupExecutor=Executors.newSingleThreadExecutor(r->new Thread(r,"CrossDesk backup"));
     private String pendingBackupPassphrase="";
@@ -516,7 +516,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         reconnectTarget=id;
         videoWidth=videoHeight=0;enteredPictureInPicture=false;
         pictureInPicture.disconnect();updatePictureInPicture();
-        remoteServiceAvailable=false;receivedFile=null;
+        remoteServiceAvailable=false;remoteLocked=false;seenUserDesktop=false;receivedFile=null;
+        if(autoUnlockRunnable!=null){mainHandler.removeCallbacks(autoUnlockRunnable);autoUnlockRunnable=null;}
         resetRemoteVersionCheck();
         resetVideoSettings();
         previewCapture=previews.begin(serverKey(),id);previewCopying=false;previewAttempts=0;
@@ -598,7 +599,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         pictureInPicture.disconnect();updatePictureInPicture();
         if(controls!=null)controls.cancelMouseInput();if(video!=null)video.releaseMouse();
         mainHandler.removeCallbacks(documentTimeout);documentSession=null;documentToSave=null;receivedFile=null;remoteServiceAvailable=false;
-        remoteLocked=false;lastAutoUnlockPromptAt=0;
+        remoteLocked=false;seenUserDesktop=false;lastAutoUnlockPromptAt=0;
+        if(autoUnlockRunnable!=null){mainHandler.removeCallbacks(autoUnlockRunnable);autoUnlockRunnable=null;}
         if(unlockVerifyRunnable!=null){mainHandler.removeCallbacks(unlockVerifyRunnable);unlockVerifyRunnable=null;}
         if(biometricUnlock!=null)biometricUnlock.dismissDialogs();
         resetRemoteVersionCheck();
@@ -770,15 +772,22 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         toast(L10n.tr("当前远端不支持直接输入此文本，请使用支持文本输入的被控端版本，或通过剪贴板发送"));return false;
     }
     private void maybeAutoPromptUnlock(){
-        if(!remoteLocked||!ready||!foreground||viewOnly||pictureInPictureUi||isInPictureInPictureMode()||isFinishing())return;
-        long now=android.os.SystemClock.elapsedRealtime();
-        if(now-lastAutoUnlockPromptAt<=8000)return;
-        lastAutoUnlockPromptAt=now;
-        if(biometricUnlock().hasPassword(connectedRemote)){
-            biometricUnlock().promptAndUnlock(MainActivity.this,connectedRemote,MainActivity.this::sendUnlockSequence);
-        }else{
-            toast(L10n.tr("检测到电脑已锁屏，点击右侧「解锁」可设置指纹密码"));
-        }
+        if(seenUserDesktop||!remoteLocked||!ready||!foreground||viewOnly||pictureInPictureUi||isInPictureInPictureMode()||isFinishing())return;
+        if(autoUnlockRunnable!=null)mainHandler.removeCallbacks(autoUnlockRunnable);
+        autoUnlockRunnable=()->{
+            autoUnlockRunnable=null;
+            if(!remoteLocked||seenUserDesktop||!ready||!foreground||viewOnly
+                    ||pictureInPictureUi||isInPictureInPictureMode()||isFinishing())return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(now-lastAutoUnlockPromptAt<=8000)return;
+            lastAutoUnlockPromptAt=now;
+            if(biometricUnlock().hasPassword(connectedRemote)){
+                biometricUnlock().promptAndUnlock(MainActivity.this,connectedRemote,MainActivity.this::sendUnlockSequence);
+            }else{
+                toast(L10n.tr("检测到电脑已锁屏，点击右侧「解锁」可设置指纹密码"));
+            }
+        };
+        mainHandler.postDelayed(autoUnlockRunnable,800);
     }
     private BiometricUnlockManager biometricUnlock(){
         if(biometricUnlock==null)biometricUnlock=new BiometricUnlockManager(new SecretStore(this));
@@ -1225,15 +1234,16 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             JSONObject service=message.optJSONObject("service_status");
             remoteServiceAvailable=service!=null&&service.optBoolean("available",false);
             String stage=service==null?"":service.optString("interactive_stage","");
+            if("user-desktop".equals(stage))seenUserDesktop=true;
             boolean lockedNow="lock-screen".equals(stage)||"credential-ui".equals(stage);
             boolean becameLocked=lockedNow&&!remoteLocked;
             remoteLocked=lockedNow;
             if(controls!=null)controls.setRemoteLocked(remoteLocked);
-            if(!remoteLocked&&unlockVerifyRunnable!=null){
-                mainHandler.removeCallbacks(unlockVerifyRunnable);
-                unlockVerifyRunnable=null;
+            if(!remoteLocked){
+                if(autoUnlockRunnable!=null){mainHandler.removeCallbacks(autoUnlockRunnable);autoUnlockRunnable=null;}
+                if(unlockVerifyRunnable!=null){mainHandler.removeCallbacks(unlockVerifyRunnable);unlockVerifyRunnable=null;}
             }
-            if(becameLocked)maybeAutoPromptUnlock();
+            if(becameLocked&&!seenUserDesktop)maybeAutoPromptUnlock();
             return;
         }
         if(message.optInt("type",-1)==12){if(!ready)return;videoSettings.receive(message);if(!videoSettings.pending)cancelVideoSettingsTimeout();if(controls!=null)controls.videoSettings(videoSettings);return;}
