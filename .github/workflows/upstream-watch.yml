@@ -1,0 +1,87 @@
+name: Upstream Watch & Auto Sync
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: "Optional upstream tag (defaults to latest kunkundi/crossdesk release)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  watch:
+    name: Check and sync kunkundi/crossdesk
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Resolve upstream release tag
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.target_tag }}
+        run: |
+          BASE_TAG="$(python3 -c 'import json; print(json.load(open("upstream-base.json"))["tag"])')"
+          if [ -n "${INPUT_TAG}" ]; then
+            TARGET_TAG="${INPUT_TAG}"
+          else
+            TARGET_TAG="$(gh release list -R kunkundi/crossdesk --exclude-pre-releases --limit 10 --json tagName \
+              --jq '[.[] | select(.tagName != "latest")][0].tagName')"
+          fi
+          echo "base_tag=${BASE_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "target_tag=${TARGET_TAG}" >> "${GITHUB_OUTPUT}"
+          if [ -z "${TARGET_TAG}" ] || [ "${TARGET_TAG}" = "${BASE_TAG}" ]; then
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "changed=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Run 3-way upstream sync
+        if: steps.resolve.outputs.changed == 'true'
+        run: |
+          python3 scripts/sync_upstream.py \
+            --from-ref "${{ steps.resolve.outputs.base_tag }}" \
+            --to-ref "${{ steps.resolve.outputs.target_tag }}" \
+            --report-file /tmp/sync_report.md
+
+      - name: Create or update sync PR
+        if: steps.resolve.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ steps.resolve.outputs.target_tag }}
+          BASE_TAG: ${{ steps.resolve.outputs.base_tag }}
+        run: |
+          BRANCH="sync/upstream-${TARGET_TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${BRANCH}"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No effective changes to sync."
+            exit 0
+          fi
+          git commit -m "chore(sync): merge upstream ${TARGET_TAG} changes"
+          git push origin "${BRANCH}" --force
+          BODY="$(cat /tmp/sync_report.md)"
+          if gh pr view "${BRANCH}" >/dev/null 2>&1; then
+            gh pr edit "${BRANCH}" --title "chore(sync): 跟进上游 ${TARGET_TAG}" --body "${BODY}"
+          else
+            gh pr create --base main --head "${BRANCH}" \
+              --title "chore(sync): 跟进上游 ${TARGET_TAG}" \
+              --body "${BODY}"
+          fi

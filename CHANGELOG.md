@@ -6,6 +6,17 @@
 
 ## 2026-12-01
 
+### 上游 v1.7.8-1 同步与自动跟进体系上线
+- **底座同步至官方 `v1.7.8-1`（`minirtc` 同步升级至 `eb20825de6b5`）**
+  - 新增 **120 / 144 FPS** 高帧率切换、`Surface.setFrameRate` 帧率同步及 **H.265 (HEVC)** 硬件解码协商。
+  - 接入完整**外接物理键鼠**（左/中/右键按住拖动、横纵滚轮、多设备 `InputManager` 热拔插键位防卡死）与**触控笔直点**。
+  - 新增上游**触屏游戏模式**（`GamePadView`）与兼容设备**原生多指触控**；合入局域网 `lan_mdns`、设备分组管理与多项直连修复。
+  - 完整保留 CrossDesk Pro 全部特性：UU 双模式虚拟鼠标 / 双拇指极简按键、黑边 HUD、惯性滚动与自然加速、指纹解锁与关机防误弹、`.cdbak` 加密备份、深色主题对比度与低延迟音频修复。
+- **建立上游自动追踪机制**
+  - 新增 [upstream-base.json](upstream-base.json)、[scripts/sync_upstream.py](scripts/sync_upstream.py) 与 [.github/workflows/upstream-watch.yml](.github/workflows/upstream-watch.yml)：每日自动检查 `kunkundi/crossdesk` 新 Release，执行三方合并并自动提交 PR。
+- **独立检查更新源**
+  - 「关于 CrossDesk → 检查更新」改为直连本仓库 Release，不再误推官方原版覆盖包。
+
 ### 体验与稳定性修复
 - **关机/锁屏防误弹指纹解锁** (`d70d433`)
   - 区分「刚连上即锁屏」与「使用途中关机/重启/锁屏」，增加 `800ms` 确认窗口避免 Windows 关机切回 Winlogon 时误弹指纹解锁。
