@@ -206,7 +206,7 @@ final class NativeSession implements AutoCloseable {
                     }
                     if (status == 6) fail(L10n.tr("服务器 TLS 证书校验失败"));
                     else if (status == 2) fail(L10n.tr("服务器登录失败，请检查服务器地址和网络"));
-                    else if (status >= 3 && connected) fail(L10n.tr("信令连接中断，请重新连接"));
+                    else if (status >= 3 && remote.isEmpty()) fail(L10n.tr("信令连接中断，请重新连接"));
                     else if (!remote.isEmpty() && (status == 0 || status == 4)) ui(() -> listener.status(L10n.tr("正在连接信令服务器…")));
                 } else if (type == 2) {
                     int status = event.getInt("status");
@@ -214,7 +214,7 @@ final class NativeSession implements AutoCloseable {
                         if (connected) return; // Repeated transport readiness is the same desktop session.
                         connected = true; main.removeCallbacks(timeout);
                         nReady(handle,resolutionStore.load(host,port,remote).toString().getBytes(StandardCharsets.UTF_8));
-                        audio = new AudioPlayer();
+                        audio = new AudioPlayer(context);
                         nControl(handle, 2, 1);
                         ui(() -> { listener.connected(); if(!closed){statisticsTick.run();fileTick.run();} });
                     } else if (status == 0 || status == 2) ui(() -> listener.status(L10n.tr("正在建立安全连接…")));

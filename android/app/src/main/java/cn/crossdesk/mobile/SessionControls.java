@@ -478,6 +478,13 @@ final class SessionControls extends FrameLayout {
             modeBar.addView(touchBtn,new LinearLayout.LayoutParams(0,ui.dp(34),1));
             modeBar.addView(cursorBtn,new LinearLayout.LayoutParams(0,ui.dp(34),1));
             body.addView(modeBar,ui.size(-1,40));
+            if(statsHudMode==0){
+                ui.gap(body,6);
+                TextView showHud=ui.action(L10n.tr("显示性能浮窗"),BLUE,()->{statsHudMode=2;renderStatsHud();openMenu("controls");});
+                showHud.setTextSize(12);showHud.setMinHeight(ui.dp(34));
+                showHud.setBackground(ui.background(SURFACE_ELEVATED,8));
+                body.addView(showHud,ui.size(-1,34));
+            }
             privacyFeedback=ui.text("",11,false);privacyFeedback.setTextColor(SECONDARY);privacyFeedback.setPadding(0,ui.dp(7),0,0);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
             ui.gap(body,7);transferLabel=ui.text(transferStatus,11,false);transferLabel.setTextColor(SECONDARY);transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
             saveFileButton=ui.action(L10n.tr("保存收到的文件"),BLUE,actions::saveFile);body.addView(saveFileButton);renderFileStatus();

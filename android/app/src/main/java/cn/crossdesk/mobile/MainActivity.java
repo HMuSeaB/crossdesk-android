@@ -363,16 +363,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         String server=serverKey();Runnable load=()->{if(!image.isAttachedToWindow())return;Object binding=new Object();image.setTag(binding);image.setImageDrawable(null);image.setVisibility(View.GONE);label.setVisibility(View.VISIBLE);
             previews.load(server,id,bitmap->{if(image.getTag()!=binding||!image.isAttachedToWindow()){if(bitmap!=null)bitmap.recycle();return;}if(bitmap!=null){image.setImageBitmap(bitmap);image.setVisibility(View.VISIBLE);label.setVisibility(View.GONE);}});};previewCards.add(load);image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){load.run();}public void onViewDetachedFromWindow(View view){image.setTag(null);}});if(image.isAttachedToWindow())load.run();
         Runnable actions=()->showRecentActions(server,item);
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
-        GradientDrawable capsule = ui.background(dark ? INK : BACKGROUND, 9);
-        capsule.setStroke(Math.max(1, dp(0.75f)), dark ? 0xFF434348 : LINE);
+        GradientDrawable capsule = ui.background(SURFACE_ELEVATED, 9);
+        capsule.setStroke(Math.max(1, dp(0.75f)), LINE);
         ImageButton more = new ImageButton(this);
         more.setImageResource(R.drawable.ic_more_horizontal);
         more.setScaleType(ImageView.ScaleType.CENTER);
         more.setBackground(new InsetDrawable(capsule, dp(9), dp(13.5f), dp(9), dp(13.5f)));
         more.setPadding(0, 0, 0, 0);
-        more.setColorFilter(dark ? Color.WHITE : INK);
+        more.setColorFilter(INK);
         more.setContentDescription(L10n.tr("更多操作"));
         more.setOnClickListener(v -> actions.run());
         preview.addView(more, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END));
@@ -525,7 +523,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         connectedRemote=id;pendingPassword=rememberPassword?secret:"";ready=false;muted=false;selectedDisplay=0;hostPlatform="";remoteClipboard="";lastSyncedClip="";displays=new JSONArray();preferences.edit().putString("lastRemote",id).apply();
         if (!id.contains(":")) {
             ensureSignaling();
-            if(signaling==null){pendingPassword="";toast(L10n.tr("请先完成联网授权"));return;}
+            if(signaling==null){
+                if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
+                cancelReconnect();
+                pendingPassword="";toast(L10n.tr("请先完成联网授权"));return;
+            }
         }
         session=new NativeSession(this,host,port,id,secret,this);
         showProgress();
@@ -533,6 +535,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(signalState==1)session.connectAs(localIdentity);
     }
     private void showProgress(){
+        if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
         Dialog dialog=new Dialog(this);progressDialog=dialog;LinearLayout card=column();ui.card(card,24);card.setGravity(Gravity.CENTER_HORIZONTAL);LinearLayout body=column();body.setGravity(Gravity.CENTER);body.setPadding(dp(26),dp(24),dp(26),dp(20));
         ProgressBar spinner=new ProgressBar(this);spinner.setIndeterminateTintList(ColorStateList.valueOf(BLUE));body.addView(spinner,ui.size(34,34));ui.gap(body,14);TextView title=text(L10n.tr("正在连接"),20,true);title.setGravity(Gravity.CENTER);body.addView(title);ui.gap(body,6);status=text(L10n.tr(connectedRemote.contains(":") ? "正在建立安全连接…" : "正在连接信令服务器…"),14,false);status.setGravity(Gravity.CENTER);status.setTextColor(SECONDARY);status.setMinHeight(dp(36));body.addView(status);card.addView(body,ui.size(-1,-2));ui.divider(card);card.addView(ui.action(L10n.tr("取消连接"),RED,()->{manualDisconnect=true;end("");}),ui.size(-1,46));
         dialog.setContentView(card);dialog.setCanceledOnTouchOutside(false);dialog.setOnCancelListener(d->{manualDisconnect=true;end("");});Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setDimAmount(.08f);}dialog.show();if(w!=null)w.setLayout(dp(292),-2);
@@ -1063,7 +1066,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         // Bound each selectable accessibility node while keeping every character of long notices.
         java.util.List<String> chunks=new java.util.ArrayList<>();
         for(int start=0;start<value.length();){int end=Math.min(start+4000,value.length());if(end<value.length()){int newline=value.lastIndexOf('\n',end-1);if(newline>start)end=newline+1;else if(Character.isHighSurrogate(value.charAt(end-1)))end--;}chunks.add(value.substring(start,end));start=end;}
-        ListView paragraphs=new ListView(this);paragraphs.setBackgroundColor(Color.WHITE);paragraphs.setDivider(null);paragraphs.setClipToPadding(false);paragraphs.setPadding(0,dp(8),0,dp(8));
+        ListView paragraphs=new ListView(this);paragraphs.setBackgroundColor(BACKGROUND);paragraphs.setDivider(null);paragraphs.setClipToPadding(false);paragraphs.setPadding(0,dp(8),0,dp(8));
         paragraphs.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,chunks){
             @Override public View getView(int position,View reuse,ViewGroup parent){
                 TextView item=(TextView)super.getView(position,reuse,parent);item.setTextColor(INK);item.setTextSize(16);item.setAutoLinkMask(android.text.util.Linkify.WEB_URLS);item.setText(getItem(position));item.setTextIsSelectable(true);item.setLinksClickable(true);item.setLinkTextColor(BLUE);item.setPadding(dp(16),dp(8),dp(16),dp(8));return item;

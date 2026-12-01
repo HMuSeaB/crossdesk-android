@@ -58,7 +58,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private int remoteCursorShape = 0;
     private int remoteCursorRenderMode = 0;
     private boolean remoteCursorVisible = true;
-    private long lastRelativeMoveTime;
+    private long lastRelativeMoveTime, lastLocalPointerMoveAt;
     private boolean singleFingerScrolling, twoFingerScrolling;
     void setRelative(boolean value) { releaseMouse(); relative=value; }
     void setPointerAcceleration(boolean value) { pointerAcceleration = value; }
@@ -71,7 +71,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (cursorState.optBoolean("position_update", false)
                 && cursorState.optBoolean("position_valid", false)
                 && cursorState.optInt("display_id", currentDisplay) == currentDisplay
-                && !dragging && !longPressArmed && !mouseInput.hasVirtualButton()) {
+                && !dragging && !longPressArmed && !mouseInput.hasVirtualButton()
+                && android.os.SystemClock.elapsedRealtime() - lastLocalPointerMoveAt > 180L) {
             double cx = cursorState.optDouble("x", x);
             double cy = cursorState.optDouble("y", y);
             if (Double.isFinite(cx) && Double.isFinite(cy)) {
@@ -249,6 +250,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             dx *= gain;
             dy *= gain;
         }
+        lastLocalPointerMoveAt = android.os.SystemClock.elapsedRealtime();
         float nextX = Math.max(0, Math.min(1, x + dx / viewport.width()));
         float nextY = Math.max(0, Math.min(1, y + dy / viewport.height()));
         viewport.panForPointer(nextX, nextY, y, dy, 18 * getResources().getDisplayMetrics().density);
@@ -260,6 +262,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     void moveCursorAtViewCoords(float px, float py) {
         if (viewOnly || viewport.width() <= 0 || viewport.height() <= 0) return;
+        lastLocalPointerMoveAt = android.os.SystemClock.elapsedRealtime();
         x = viewport.normalizedX(px);
         y = viewport.normalizedY(py);
         lastX = px; lastY = py;
@@ -271,6 +274,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         boolean touchpad = usesRelativeMotion(e);
         float px=e.getX(),py=e.getY();
         if (!touchpad && !viewport.contains(px,py)) return false;
+        lastLocalPointerMoveAt = android.os.SystemClock.elapsedRealtime();
         if(touchpad){
             if(e.getActionMasked()==MotionEvent.ACTION_MOVE){
                 moveRelative(px-lastX,py-lastY);
@@ -422,6 +426,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         boolean canMoveViewport = !mouseInput.hasVirtualButton() && viewport.width() > 0;
         if (action == MotionEvent.ACTION_MOVE && canMoveViewport) {
             moveTwoFingers(focusX, focusY, span, event.getEventTime());
+        } else if (action == MotionEvent.ACTION_POINTER_UP && twoFingerScrolling && !pinching && !viewportPanActive) {
+            // Preserve active scroll momentum across the first finger lifting before ACTION_UP.
+            pinchSpan = span;
+            pinching = false;
+            scrollY = focusY;
         } else {
             // A change of contacts establishes a new baseline without moving the image.
             pinchSpan = span;
