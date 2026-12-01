@@ -350,6 +350,7 @@ final class SessionControls extends FrameLayout {
         if(sideBar==null)return;
         boolean show=!pictureInPicture&&waiting.getVisibility()==GONE;
         sideBar.setVisibility(show?VISIBLE:GONE);
+        if(orb!=null)orb.setVisibility((!pictureInPicture&&!show)?VISIBLE:GONE);
     }
     private void toggleMouse(){
         if(viewOnly){actions.toggleViewOnly();return;}
@@ -383,7 +384,8 @@ final class SessionControls extends FrameLayout {
                 int keyboardBottom=keyboard.isOpen()&&keyboard.getHeight()>0?Math.max(0,getHeight()-keyboard.getTop()):0;
                 int rightAvoid=(sideBar!=null&&sideBar.getVisibility()==VISIBLE)?Math.max(ui.dp(56),sideBar.getWidth()+ui.dp(12)):ui.dp(56);
                 if(letterboxDocked)rightAvoid=Math.max(rightAvoid,letterboxRightPx);
-                thumbOverlay.updateBounds(getWidth(),getHeight(),keyboardBottom,rightAvoid);
+                int leftLetterbox=letterboxDocked?letterboxLeftPx:0;
+                thumbOverlay.updateBounds(getWidth(),getHeight(),keyboardBottom,leftLetterbox,rightAvoid);
                 thumbOverlay.setVisibility(VISIBLE);
             }
             return;
@@ -624,7 +626,22 @@ final class SessionControls extends FrameLayout {
         menu.forceLayout();menuScroll.forceLayout();
         return Math.min(contentHeight,Math.max(1,height-ui.dp(16)));
     }
-    private void positionMenu(){if(menu==null)return;float ox=orb.getX()+orb.getWidth()/2f;float x=ox>getWidth()/2f?orb.getX()-ui.dp(12)-menu.getWidth():orb.getX()+orb.getWidth()+ui.dp(12);menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));menu.setY(bound(orb.getY(),ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));}
+    private void positionMenu(){
+        if(menu==null)return;
+        float x,y;
+        if(orb!=null&&orb.getVisibility()==VISIBLE){
+            float ox=orb.getX()+orb.getWidth()/2f;
+            x=ox>getWidth()/2f?orb.getX()-ui.dp(12)-menu.getWidth():orb.getX()+orb.getWidth()+ui.dp(12);
+            y=orb.getY();
+        }else{
+            float rightEdge=(sideBar!=null&&sideBar.getVisibility()==VISIBLE&&sideBar.getWidth()>0)
+                    ?sideBar.getX()-ui.dp(10):getWidth()-ui.dp(12);
+            x=rightEdge-menu.getWidth();
+            y=(getHeight()-menu.getHeight())*0.5f;
+        }
+        menu.setX(bound(x,ui.dp(8),getWidth()-menu.getWidth()-ui.dp(8)));
+        menu.setY(bound(y,ui.dp(8),getHeight()-menu.getHeight()-ui.dp(8)));
+    }
     boolean closeKeyboard(){return keyboard.close();}
     void resetKeyboardContext(){keyboard.resetContext();}
     void keyboardInsets(int height,boolean visible,int navigation){keyboard.updateInsets(height,visible,navigation);}

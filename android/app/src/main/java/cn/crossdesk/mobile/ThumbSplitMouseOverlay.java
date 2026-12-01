@@ -19,10 +19,11 @@ import java.util.function.Consumer;
 /** Minimal twin-thumb floating mouse controls (left orb, right orb, edge wheel capsule). */
 @SuppressLint("ViewConstructor")
 final class ThumbSplitMouseOverlay extends FrameLayout {
-    private static final int ORB_DP = 54, WHEEL_WIDTH_DP = 32, WHEEL_HEIGHT_DP = 128;
-    private static final float DEFAULT_LEFT_X = 0.34f, DEFAULT_LEFT_Y = 0.86f;
-    private static final float DEFAULT_RIGHT_X = 0.66f, DEFAULT_RIGHT_Y = 0.86f;
-    private static final float DEFAULT_WHEEL_Y = 0.56f;
+    private static final int ORB_DP = 44, WHEEL_WIDTH_DP = 26, WHEEL_HEIGHT_DP = 104;
+    private static final float DEFAULT_LEFT_X = 0.05f, DEFAULT_LEFT_Y = 0.88f;
+    private static final float DEFAULT_RIGHT_X = 0.92f, DEFAULT_RIGHT_Y = 0.88f;
+    private static final float DEFAULT_WHEEL_Y = 0.52f;
+    private static final float IDLE_ALPHA = 0.55f;
 
     private final MobileUi ui;
     private final RemoteMouseInput input;
@@ -37,8 +38,8 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
     private float wheelXFrac = Float.NaN, wheelYFrac = DEFAULT_WHEEL_Y;
 
     private int generation;
-    private boolean editingLayout;
-    private int lastContainerW, lastContainerH, lastKeyboardInset, lastRightAvoid;
+    private boolean editingLayout, hasCustomLayout;
+    private int lastContainerW, lastContainerH, lastKeyboardInset, lastLeftLetterbox, lastRightAvoid;
 
     ThumbSplitMouseOverlay(MobileUi ui, RemoteMouseInput input, Consumer<String> onLayoutSaved) {
         super(ui.context);
@@ -78,7 +79,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             wheelKey.advance(-ui.dp(10));
             input.scroll(1);
         });
-        wheelCapsule.addView(upArrow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(24)));
+        wheelCapsule.addView(upArrow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(20)));
         wheelCapsule.addView(wheelKey, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView downArrow = ui.text("▼", 9, true);
@@ -91,7 +92,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             wheelKey.advance(ui.dp(10));
             input.scroll(-1);
         });
-        wheelCapsule.addView(downArrow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(24)));
+        wheelCapsule.addView(downArrow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(20)));
 
         addView(wheelCapsule, new LayoutParams(ui.dp(WHEEL_WIDTH_DP), ui.dp(WHEEL_HEIGHT_DP)));
         wheelInertia = new ScrollInertiaHelper(getResources().getDisplayMetrics().density, 10f,
@@ -132,18 +133,19 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         rightYFrac = DEFAULT_RIGHT_Y;
         wheelXFrac = Float.NaN;
         wheelYFrac = DEFAULT_WHEEL_Y;
+        hasCustomLayout = false;
         if (json != null && !json.trim().isEmpty()) {
             try {
                 JSONObject obj = new JSONObject(json);
-                if (obj.has("lx")) leftXFrac = clamp01((float) obj.optDouble("lx", DEFAULT_LEFT_X));
-                if (obj.has("ly")) leftYFrac = clamp01((float) obj.optDouble("ly", DEFAULT_LEFT_Y));
-                if (obj.has("rx")) rightXFrac = clamp01((float) obj.optDouble("rx", DEFAULT_RIGHT_X));
-                if (obj.has("ry")) rightYFrac = clamp01((float) obj.optDouble("ry", DEFAULT_RIGHT_Y));
+                if (obj.has("lx")) { leftXFrac = clamp01((float) obj.optDouble("lx", DEFAULT_LEFT_X)); hasCustomLayout = true; }
+                if (obj.has("ly")) { leftYFrac = clamp01((float) obj.optDouble("ly", DEFAULT_LEFT_Y)); hasCustomLayout = true; }
+                if (obj.has("rx")) { rightXFrac = clamp01((float) obj.optDouble("rx", DEFAULT_RIGHT_X)); hasCustomLayout = true; }
+                if (obj.has("ry")) { rightYFrac = clamp01((float) obj.optDouble("ry", DEFAULT_RIGHT_Y)); hasCustomLayout = true; }
                 if (obj.has("wx") && !obj.isNull("wx")) {
                     double wx = obj.optDouble("wx", Double.NaN);
-                    if (Double.isFinite(wx)) wheelXFrac = clamp01((float) wx);
+                    if (Double.isFinite(wx)) { wheelXFrac = clamp01((float) wx); hasCustomLayout = true; }
                 }
-                if (obj.has("wy")) wheelYFrac = clamp01((float) obj.optDouble("wy", DEFAULT_WHEEL_Y));
+                if (obj.has("wy")) { wheelYFrac = clamp01((float) obj.optDouble("wy", DEFAULT_WHEEL_Y)); hasCustomLayout = true; }
             } catch (Exception ignored) {
             }
         }
@@ -165,10 +167,11 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         }
     }
 
-    void updateBounds(int containerW, int containerH, int keyboardBottomInset, int rightAvoidPx) {
+    void updateBounds(int containerW, int containerH, int keyboardBottomInset, int leftLetterboxPx, int rightAvoidPx) {
         lastContainerW = containerW;
         lastContainerH = containerH;
         lastKeyboardInset = Math.max(0, keyboardBottomInset);
+        lastLeftLetterbox = Math.max(0, leftLetterboxPx);
         lastRightAvoid = Math.max(0, rightAvoidPx);
         applyPositions();
     }
@@ -185,17 +188,25 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             maxBottom = Math.min(maxBottom, lastContainerH - lastKeyboardInset - ui.dp(6));
         }
 
-        positionChild(leftOrb, orbSize, orbSize, margin, lastContainerW - orbSize - margin,
-                margin, Math.max(margin, maxBottom - orbSize), leftXFrac, leftYFrac);
-        positionChild(rightOrb, orbSize, orbSize, margin, lastContainerW - orbSize - margin,
-                margin, Math.max(margin, maxBottom - orbSize), rightXFrac, rightYFrac);
+        int maxOrbX = Math.max(margin, lastContainerW - orbSize - margin);
+        int maxOrbY = Math.max(margin, maxBottom - orbSize);
+        if (!hasCustomLayout && lastLeftLetterbox >= orbSize + ui.dp(8)) {
+            leftOrb.setTranslationX(bound((lastLeftLetterbox - orbSize) * 0.5f, margin, maxOrbX));
+            leftOrb.setTranslationY(bound(margin + (maxOrbY - margin) * 0.78f, margin, maxOrbY));
+            float rightDockX = Math.max(margin, lastContainerW - lastRightAvoid - orbSize - ui.dp(8));
+            rightOrb.setTranslationX(bound(rightDockX, margin, maxOrbX));
+            rightOrb.setTranslationY(bound(margin + (maxOrbY - margin) * 0.88f, margin, maxOrbY));
+        } else {
+            positionChild(leftOrb, orbSize, orbSize, margin, maxOrbX, margin, maxOrbY, leftXFrac, leftYFrac);
+            positionChild(rightOrb, orbSize, orbSize, margin, maxOrbX, margin, maxOrbY, rightXFrac, rightYFrac);
+        }
 
         int wheelMaxX = Math.max(margin, lastContainerW - wheelW - margin - lastRightAvoid);
         int wheelMaxY = Math.max(margin, maxBottom - wheelH);
         if (Float.isFinite(wheelXFrac)) {
             positionChild(wheelCapsule, wheelW, wheelH, margin, wheelMaxX, margin, wheelMaxY, wheelXFrac, wheelYFrac);
         } else {
-            float defaultX = Math.max(margin, lastContainerW - lastRightAvoid - wheelW - ui.dp(10));
+            float defaultX = Math.max(margin, lastContainerW - lastRightAvoid - wheelW - ui.dp(8));
             float yRange = Math.max(0, wheelMaxY - margin);
             wheelCapsule.setTranslationX(bound(defaultX, margin, Math.max(margin, lastContainerW - wheelW - margin)));
             wheelCapsule.setTranslationY(margin + yRange * wheelYFrac);
@@ -210,15 +221,18 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
     }
 
     private void refreshVisuals() {
+        leftOrb.refreshAlpha();
         leftOrb.invalidate();
+        rightOrb.refreshAlpha();
         rightOrb.invalidate();
         refreshWheelBackground(false);
     }
 
     private void refreshWheelBackground(boolean active) {
-        GradientDrawable bg = ui.background(active ? 0xD92E7ADB : 0xB81E1E24, 16);
-        bg.setStroke(ui.dp(editingLayout ? 2f : 1.2f), editingLayout ? MobileUi.BLUE : 0x80FFFFFF);
+        GradientDrawable bg = ui.background(active ? 0xD92E7ADB : 0x881E1E24, 13);
+        bg.setStroke(ui.dp(editingLayout ? 2f : 1f), editingLayout ? MobileUi.BLUE : 0x66FFFFFF);
         wheelCapsule.setBackground(bg);
+        wheelCapsule.setAlpha((editingLayout || active) ? 1f : IDLE_ALPHA);
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -336,6 +350,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         wheelCapsule.setTranslationY(clampedY);
         wheelXFrac = maxX > margin ? (clampedX - margin) / (maxX - margin) : 1f;
         wheelYFrac = maxY > margin ? (clampedY - margin) / (maxY - margin) : 0.5f;
+        hasCustomLayout = true;
     }
 
     private void moveOrbTo(MouseOrbButton orb, boolean isLeft, float targetX, float targetY) {
@@ -352,8 +367,8 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         float clampedY = bound(targetY, margin, Math.max(margin, maxY));
         orb.setTranslationX(clampedX);
         orb.setTranslationY(clampedY);
-        float xFrac = maxX > margin ? (clampedX - margin) / (maxX - margin) : (isLeft ? 0.34f : 0.66f);
-        float yFrac = maxY > margin ? (clampedY - margin) / (maxY - margin) : 0.86f;
+        float xFrac = maxX > margin ? (clampedX - margin) / (maxX - margin) : (isLeft ? DEFAULT_LEFT_X : DEFAULT_RIGHT_X);
+        float yFrac = maxY > margin ? (clampedY - margin) / (maxY - margin) : (isLeft ? DEFAULT_LEFT_Y : DEFAULT_RIGHT_Y);
         if (isLeft) {
             leftXFrac = xFrac;
             leftYFrac = yFrac;
@@ -361,6 +376,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             rightXFrac = xFrac;
             rightYFrac = yFrac;
         }
+        hasCustomLayout = true;
     }
 
     private static float clamp01(float value) { return Math.max(0f, Math.min(1f, value)); }
@@ -385,9 +401,14 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             setElevation(ui.dp(6));
         }
 
+        void refreshAlpha() {
+            setAlpha((editingLayout || pressedState) ? 1f : IDLE_ALPHA);
+        }
+
         void setPressedState(boolean pressed) {
             if (pressedState == pressed) return;
             pressedState = pressed;
+            refreshAlpha();
             invalidate();
         }
 
@@ -450,16 +471,16 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             float radius = Math.min(getWidth(), getHeight()) / 2f - 1.5f * density;
 
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(pressedState ? 0xE63A8BFF : 0xB81E1E24);
+            paint.setColor(pressedState ? 0xE63A8BFF : 0x881E1E24);
             canvas.drawCircle(cx, cy, radius, paint);
 
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth((editingLayout ? 2f : 1.2f) * density);
-            paint.setColor(editingLayout ? MobileUi.BLUE : (pressedState ? Color.WHITE : 0x80FFFFFF));
+            paint.setStrokeWidth((editingLayout ? 2f : 1f) * density);
+            paint.setColor(editingLayout ? MobileUi.BLUE : (pressedState ? Color.WHITE : 0x66FFFFFF));
             canvas.drawCircle(cx, cy, radius, paint);
 
-            float w = 18 * density;
-            float h = 26 * density;
+            float w = 15 * density;
+            float h = 22 * density;
             float left = cx - w / 2f;
             float top = cy - h / 2f;
             float right = cx + w / 2f;
