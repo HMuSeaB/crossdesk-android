@@ -122,6 +122,7 @@ def main() -> int:
     parser.add_argument("--upstream-dir", default="", help="Local or cached upstream git repo path")
     parser.add_argument("--upstream-url", default="https://github.com/kunkundi/crossdesk.git")
     parser.add_argument("--report-file", default="", help="Optional markdown report path")
+    parser.add_argument("--status-file", default="", help="Optional JSON status output path")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -143,25 +144,46 @@ def main() -> int:
         to_commit = git_resolve_commit(upstream_dir, args.to_ref)
 
         diff_out = run(
-            ["git", "diff", "--name-status", "--no-renames", from_commit, to_commit],
+            ["git", "diff", "--name-status", "-M", from_commit, to_commit],
             cwd=upstream_dir,
         ).stdout.decode("utf-8", errors="replace")
 
-        added, updated_clean, merged_clean, conflicts, deleted_upstream = [], [], [], [], []
+        added, updated_clean, merged_clean, renamed, conflicts, deleted_upstream = [], [], [], [], [], []
 
         with tempfile.TemporaryDirectory(prefix="crossdesk-merge-") as tmp_str:
             tmp_dir = Path(tmp_str)
             for line in diff_out.splitlines():
                 if not line.strip():
                     continue
-                parts = line.split("\t", 1)
-                if len(parts) != 2:
+                parts = line.split("\t")
+                status = parts[0].strip()
+                if status.startswith("R") and len(parts) >= 3:
+                    old_upstream_rel, upstream_rel = parts[1].strip(), parts[2].strip()
+                    old_local_rel = map_upstream_path(old_upstream_rel)
+                    local_rel = map_upstream_path(upstream_rel)
+                    if not local_rel:
+                        continue
+                    base_upstream_rel = old_upstream_rel
+                elif status.startswith("C") and len(parts) >= 3:
+                    old_local_rel = None
+                    upstream_rel = parts[2].strip()
+                    local_rel = map_upstream_path(upstream_rel)
+                    if not local_rel:
+                        continue
+                    base_upstream_rel = upstream_rel
+                    status = "A"
+                elif len(parts) >= 2:
+                    old_local_rel = None
+                    upstream_rel = parts[1].strip()
+                    local_rel = map_upstream_path(upstream_rel)
+                    if not local_rel:
+                        continue
+                    base_upstream_rel = upstream_rel
+                else:
                     continue
-                status, upstream_rel = parts[0].strip(), parts[1].strip()
-                local_rel = map_upstream_path(upstream_rel)
-                if not local_rel:
-                    continue
+
                 local_path = ROOT / local_rel
+                old_local_path = (ROOT / old_local_rel) if old_local_rel else None
 
                 if status == "D":
                     deleted_upstream.append(local_rel)
@@ -172,6 +194,68 @@ def main() -> int:
                     continue
                 theirs = rewrite_content(local_rel, theirs_raw)
 
+                if status.startswith("R") and old_local_path and old_local_path.exists() and not local_path.exists():
+                    ours = old_local_path.read_bytes()
+                    base_raw = git_show_blob(upstream_dir, from_commit, base_upstream_rel)
+                    if base_raw is None:
+                        if not args.dry_run:
+                            local_path.parent.mkdir(parents=True, exist_ok=True)
+                            local_path.write_bytes(theirs)
+                            old_local_path.unlink()
+                        renamed.append(f"{old_local_rel} -> {local_rel}")
+                        continue
+                    base = rewrite_content(local_rel, base_raw)
+                    is_text = is_text_file(local_rel, ours) and is_text_file(local_rel, theirs)
+                    if is_text:
+                        ours_cmp = normalize_lf(ours)
+                        base_cmp = normalize_lf(base)
+                        theirs_cmp = normalize_lf(theirs)
+                    else:
+                        ours_cmp, base_cmp, theirs_cmp = ours, base, theirs
+
+                    if ours_cmp == theirs_cmp or ours_cmp == base_cmp:
+                        if not args.dry_run:
+                            local_path.parent.mkdir(parents=True, exist_ok=True)
+                            local_path.write_bytes(theirs_cmp if is_text else theirs)
+                            old_local_path.unlink()
+                        renamed.append(f"{old_local_rel} -> {local_rel}")
+                        continue
+                    if not is_text:
+                        conflicts.append(f"{local_rel} (binary rename from {old_local_rel})")
+                        continue
+                    if not args.dry_run:
+                        local_path.parent.mkdir(parents=True, exist_ok=True)
+                        local_path.write_bytes(ours_cmp)
+                        old_local_path.unlink()
+                        base_tmp = tmp_dir / "base"
+                        theirs_tmp = tmp_dir / "theirs"
+                        base_tmp.write_bytes(base_cmp)
+                        theirs_tmp.write_bytes(theirs_cmp)
+                        merge_proc = run(
+                            [
+                                "git",
+                                "merge-file",
+                                "-L",
+                                "local-pro",
+                                "-L",
+                                f"upstream-base ({from_ref})",
+                                "-L",
+                                f"upstream-new ({args.to_ref})",
+                                str(local_path),
+                                str(base_tmp),
+                                str(theirs_tmp),
+                            ],
+                            cwd=ROOT,
+                            check=False,
+                        )
+                        if merge_proc.returncode == 0:
+                            renamed.append(f"{old_local_rel} -> {local_rel}")
+                        else:
+                            conflicts.append(f"{local_rel} (renamed from {old_local_rel})")
+                    else:
+                        renamed.append(f"{old_local_rel} -> {local_rel} (3-way)")
+                    continue
+
                 if status == "A" or not local_path.exists():
                     if not args.dry_run:
                         local_path.parent.mkdir(parents=True, exist_ok=True)
@@ -179,7 +263,7 @@ def main() -> int:
                     added.append(local_rel)
                     continue
 
-                base_raw = git_show_blob(upstream_dir, from_commit, upstream_rel)
+                base_raw = git_show_blob(upstream_dir, from_commit, base_upstream_rel)
                 if base_raw is None:
                     if not args.dry_run:
                         local_path.write_bytes(theirs)
@@ -261,6 +345,7 @@ def main() -> int:
             f"- `deps/minirtc`：`{cur_minirtc[:12]}` -> `{(new_minirtc or cur_minirtc)[:12]}`"
             + ("（已更新 gitlink）" if minirtc_changed else "（无变化）"),
             f"- 新增文件（{len(added)}）：{', '.join(added) if added else '无'}",
+            f"- 重命名追踪合并（{len(renamed)}）：{', '.join(renamed) if renamed else '无'}",
             f"- 无冲突直更（{len(updated_clean)}）：{', '.join(updated_clean) if updated_clean else '无'}",
             f"- 三方自动合并（{len(merged_clean)}）：{', '.join(merged_clean) if merged_clean else '无'}",
             f"- **需人工解决冲突（{len(conflicts)}）**：{', '.join(conflicts) if conflicts else '无'}",
@@ -270,6 +355,15 @@ def main() -> int:
         print(report)
         if args.report_file:
             Path(args.report_file).write_text(report, encoding="utf-8")
+        if args.status_file:
+            status_payload = {
+                "from_ref": from_ref,
+                "to_ref": args.to_ref,
+                "has_conflicts": bool(conflicts),
+                "conflicts": conflicts,
+                "renamed": renamed,
+            }
+            Path(args.status_file).write_text(json.dumps(status_payload, indent=2) + "\n", encoding="utf-8")
         return 0
     finally:
         if temp_dir_obj is not None:

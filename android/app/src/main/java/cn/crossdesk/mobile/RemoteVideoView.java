@@ -180,7 +180,6 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         setBackgroundColor(Color.BLACK);
         video = new SurfaceView(context); video.getHolder().addCallback(this);
         addView(video, new LayoutParams(1, 1, android.view.Gravity.CENTER));
-        mouseInput.aimVirtualPointer = this::aimMouseBar;
         cursor = new Cursor(context);
         // Keep input in container coordinates so transforms never move its hit area.
         addView(cursor, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));

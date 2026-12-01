@@ -52,19 +52,25 @@ jobs:
           fi
 
       - name: Run 3-way upstream sync
+        id: sync
         if: steps.resolve.outputs.changed == 'true'
         run: |
           python3 scripts/sync_upstream.py \
             --from-ref "${{ steps.resolve.outputs.base_tag }}" \
             --to-ref "${{ steps.resolve.outputs.target_tag }}" \
-            --report-file /tmp/sync_report.md
+            --report-file /tmp/sync_report.md \
+            --status-file /tmp/sync_status.json
+          HAS_CONFLICTS="$(python3 -c 'import json; print("true" if json.load(open("/tmp/sync_status.json"))["has_conflicts"] else "false")')"
+          echo "has_conflicts=${HAS_CONFLICTS}" >> "${GITHUB_OUTPUT}"
 
       - name: Create or update sync PR
+        id: pr
         if: steps.resolve.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_TAG: ${{ steps.resolve.outputs.target_tag }}
           BASE_TAG: ${{ steps.resolve.outputs.base_tag }}
+          HAS_CONFLICTS: ${{ steps.sync.outputs.has_conflicts }}
         run: |
           BRANCH="sync/upstream-${TARGET_TAG}"
           git config user.name "github-actions[bot]"
@@ -73,15 +79,92 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "No effective changes to sync."
+            echo "created=false" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
           git commit -m "chore(sync): merge upstream ${TARGET_TAG} changes"
           git push origin "${BRANCH}" --force
+          TITLE="chore(sync): 跟进上游 ${TARGET_TAG}"
+          if [ "${HAS_CONFLICTS}" = "true" ]; then
+            TITLE="[需解冲突] ${TITLE}"
+          fi
           BODY="$(cat /tmp/sync_report.md)"
           if gh pr view "${BRANCH}" >/dev/null 2>&1; then
-            gh pr edit "${BRANCH}" --title "chore(sync): 跟进上游 ${TARGET_TAG}" --body "${BODY}"
+            gh pr edit "${BRANCH}" --title "${TITLE}" --body "${BODY}"
           else
             gh pr create --base main --head "${BRANCH}" \
-              --title "chore(sync): 跟进上游 ${TARGET_TAG}" \
+              --title "${TITLE}" \
               --body "${BODY}"
+          fi
+          echo "created=true" >> "${GITHUB_OUTPUT}"
+          echo "branch=${BRANCH}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Java for compile check
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install native build tools for compile check
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft*.list /etc/apt/sources.list.d/microsoft*.sources || true
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config autoconf automake libtool nasm
+
+      - name: Restore Android SDK for compile check
+        id: android-sdk-cache
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/crossdesk-android-sdk
+          key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24.04-android-sdk-v1-cli12266719-api36-build36.0.0-ndk28.2.13676358
+
+      - name: Set up Android SDK for compile check
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false' && steps.android-sdk-cache.outputs.cache-hit != 'true'
+        env:
+          ANDROID_HOME: ${{ runner.temp }}/crossdesk-android-sdk
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/crossdesk-android-sdk
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: "12266719"
+          log-accepted-android-sdk-licenses: false
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358"
+
+      - name: Install xmake for compile check
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: "3.1.1"
+          actions-cache-folder: .xmake-toolchain-cache
+          actions-cache-key: ${{ runner.os }}-${{ runner.arch }}-ubuntu24.04-android-xmake3.1.1
+
+      - name: Set up Gradle for compile check
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: true
+
+      - name: Run compile verification and comment on PR
+        if: steps.pr.outputs.created == 'true' && steps.sync.outputs.has_conflicts == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+          ANDROID_HOME: ${{ runner.temp }}/crossdesk-android-sdk
+          ANDROID_SDK_ROOT: ${{ runner.temp }}/crossdesk-android-sdk
+        run: |
+          git submodule update --init --recursive
+          set +e
+          (cd android && ./gradlew --no-daemon :app:compileDebugJavaWithJavac) > /tmp/compile_check.log 2>&1
+          RC=$?
+          set -e
+          if [ "${RC}" -eq 0 ]; then
+            gh pr comment "${BRANCH}" --body "✅ **编译门禁通过**：\`:app:compileDebugJavaWithJavac\`（含 Native 依赖）编译成功，可直接合并触发构建。"
+          else
+            TAIL_LOG="$(tail -n 60 /tmp/compile_check.log)"
+            printf '❌ **编译门禁失败**（exit %s），请按下方报错修复后再合并：\n\n```\n%s\n```\n' "${RC}" "${TAIL_LOG}" > /tmp/pr_comment.md
+            gh pr comment "${BRANCH}" --body-file /tmp/pr_comment.md
+            exit 1
           fi

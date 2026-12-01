@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       patch:
@@ -260,7 +263,7 @@ jobs:
             CHANGES="- $(git log -1 --pretty=format:'%s (%h)')"
           fi
           NOTES=$(cat <<EOF
-          CrossDesk Pro Android **${VERSION}**（arm64，API 26+，固定调试签名，100% 兼容官方 v1.7.7 桌面端）。
+          CrossDesk Pro Android **${VERSION}**（arm64，API 26+，固定调试签名，兼容官方 v1.7.8 桌面端）。
 
           ### 本次更新
           ${CHANGES}
