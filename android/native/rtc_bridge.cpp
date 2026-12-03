@@ -226,7 +226,7 @@ void Data(const char* data, size_t size, const char*, size_t,
       auto message = json::parse(std::string_view(data, size), nullptr, false);
       if (message.is_object() && message.value("type", json{}) == "file_browser") {
         if (message.value("op", "") == "prepare" && message.contains("id")) {
-          json reply = {{"type", "file_browser"}, {"op", "reply"}, {"id", message["id"]}, {"ok", true}};
+          json reply = {{"type", "file_browser"}, {"version", 1}, {"op", "reply"}, {"id", message["id"]}, {"ok", true}};
           ctx->owner->Send(kControlStream, reply.dump());
           return;
         }

@@ -111,7 +111,8 @@ final class RemoteFileBrowserDialog {
         ScrollView scroll = new ScrollView(context);
         listContainer = ui.column();
         scroll.addView(listContainer, new ViewGroup.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, ui.dp(340));
+        int maxListHeight = Math.min(ui.dp(320), Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.45f));
+        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(-1, Math.max(ui.dp(140), maxListHeight));
         root.addView(scroll, scrollLp);
 
         saveButton = ui.action(L10n.tr("保存收到的文件"), Color.WHITE, () -> {
@@ -225,6 +226,7 @@ final class RemoteFileBrowserDialog {
         try {
             JSONObject req = new JSONObject()
                     .put("type", "file_browser")
+                    .put("version", 1)
                     .put("id", id)
                     .put("op", "list")
                     .put("path", path)
@@ -242,6 +244,7 @@ final class RemoteFileBrowserDialog {
         try {
             JSONObject req = new JSONObject()
                     .put("type", "file_browser")
+                    .put("version", 1)
                     .put("id", id)
                     .put("op", "copy")
                     .put("paths", new JSONArray().put(entry.path))
