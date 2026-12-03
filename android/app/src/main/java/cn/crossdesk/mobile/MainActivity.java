@@ -124,6 +124,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private AlertDialog backupDialog;
     private NativeSession documentSession;
     private java.io.File receivedFile,documentToSave;
+    private RemoteFileBrowserDialog remoteFileBrowser;
     private final Runnable documentTimeout=()->{if(documentSession!=null&&!foreground)end(L10n.tr("文件选择已超时，会话已结束"));};
     private RemoteVideoSettings videoSettings=new RemoteVideoSettings(1);
     private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -603,7 +604,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         safeArea.addView(video,0,new FrameLayout.LayoutParams(-1,-1));
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
-            public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void secureAttention(){MainActivity.this.secureAttention();}
+            public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void browseRemoteFiles(){openRemoteFileBrowser();}public void secureAttention(){MainActivity.this.secureAttention();}
             public void lockWorkstation(){if(ready&&session!=null)session.lockWorkstation();}
             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
             public void showDesktop(){if(ready&&session!=null)session.chord(68,new int[]{0x5B});}
@@ -660,6 +661,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(autoUnlockRunnable!=null){mainHandler.removeCallbacks(autoUnlockRunnable);autoUnlockRunnable=null;}
         if(unlockVerifyRunnable!=null){mainHandler.removeCallbacks(unlockVerifyRunnable);unlockVerifyRunnable=null;}
         if(biometricUnlock!=null)biometricUnlock.dismissDialogs();
+        if(remoteFileBrowser!=null){remoteFileBrowser.dismiss();remoteFileBrowser=null;}
         resetRemoteVersionCheck();
         resetVideoSettings();
         previewCapture=null;previewCopying=false;
@@ -1079,7 +1081,21 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(received!=null)receivedFile=received;
         String fileStatus=progress<0?L10n.format("{0} 传输失败",name):(sending?L10n.tr("发送 "):L10n.tr("接收 "))+name+(progress>=1?L10n.tr(" · 已完成"):" · "+(int)(progress*100)+"%");
         if(controls!=null)controls.fileStatus(fileStatus,receivedFile!=null);
+        if(remoteFileBrowser!=null)remoteFileBrowser.onFileTransfer(fileStatus,received);
         if(progress<0||progress>=1)toast(fileStatus);
+    }
+    @Override public void fileBrowserMessage(JSONObject message){
+        if(remoteFileBrowser!=null)remoteFileBrowser.onFileBrowserMessage(message);
+    }
+    private void openRemoteFileBrowser(){
+        if(!ready||session==null)return;
+        if(remoteFileBrowser==null){
+            remoteFileBrowser=new RemoteFileBrowserDialog(this,new RemoteFileBrowserDialog.Transport(){
+                @Override public void send(JSONObject request){if(ready&&session!=null)session.sendFileBrowser(request);}
+                @Override public void saveReceivedFile(){MainActivity.this.saveReceivedFile();}
+            });
+        }
+        remoteFileBrowser.show(receivedFile);
     }
     @Override public void controlFeedback(String message){
         toast(message);
@@ -1593,6 +1609,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(autoUnlockRunnable!=null){mainHandler.removeCallbacks(autoUnlockRunnable);autoUnlockRunnable=null;}
         if(unlockVerifyRunnable!=null){mainHandler.removeCallbacks(unlockVerifyRunnable);unlockVerifyRunnable=null;}
         if(biometricUnlock!=null)biometricUnlock.dismissDialogs();
+        if(remoteFileBrowser!=null){remoteFileBrowser.dismiss();remoteFileBrowser=null;}
         dismissPrivacyUnlockDialog();mainHandler.removeCallbacks(documentTimeout);documentSession=null;documentToSave=null;appUpdates.setEnabled(false);pageHost.finish();resetRemoteVersionCheck();cancelVideoSettingsTimeout();cancelDisplayResolutionTimeout();previews.removeListener(previewChanged);if(privacyDialog!=null)privacyDialog.dismiss();if(previewDialog!=null)previewDialog.dismiss();announcementInbox.close();if(disconnectDialog!=null)disconnectDialog.dismiss();if(passwordDialog!=null)passwordDialog.dismiss();if(progressDialog!=null)progressDialog.dismiss();
         if(connectionDialog!=null)connectionDialog.dismiss();
         boolean retained=!isFinishing()&&backgroundSession!=null&&!backgroundSession.ended&&RemoteSessionService.current()==backgroundSession;

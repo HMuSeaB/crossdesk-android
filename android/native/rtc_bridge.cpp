@@ -222,6 +222,18 @@ void Data(const char* data, size_t size, const char*, size_t,
   if (name == kFileStream) { ctx->owner->files.Receive(data, size); return; }
   if (name == kFileFeedbackStream) { ctx->owner->files.Ack(data, size); return; }
   if (name == kControlStream) {
+    if (size >= 2 && data[0] == '{') {
+      auto message = json::parse(std::string_view(data, size), nullptr, false);
+      if (message.is_object() && message.value("type", json{}) == "file_browser") {
+        if (message.value("op", "") == "prepare" && message.contains("id")) {
+          json reply = {{"type", "file_browser"}, {"op", "reply"}, {"id", message["id"]}, {"ok", true}};
+          ctx->owner->Send(kControlStream, reply.dump());
+          return;
+        }
+        ctx->owner->Event(12, data, size);
+        return;
+      }
+    }
     if (auto proof = ctx->owner->trust->ChallengeResponse(std::string_view(data, size),
             ctx->owner->controller_login.substr(2), "CrossDesk Android")) {
       ctx->owner->Send(kControlStream, *proof);
@@ -589,6 +601,16 @@ extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nPumpFiles)(JNIEnv*, jclass, jl
   if (!s || s->stopping) return false;
   s->files.Pump();
   return s->files.Sending();
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nFileBrowserSend)(
+    JNIEnv* env, jclass, jlong handle, jbyteArray data) {
+  auto* s = From(handle);
+  if (!s || !s->controller || s->stopping || !data) return false;
+  const auto size = env->GetArrayLength(data);
+  if (size <= 0 || size > 65536) return false;
+  std::string bytes(size, '\0');
+  env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
+  return !env->ExceptionCheck() && s->Send(kControlStream, bytes);
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nAnnouncementRequest)(
     JNIEnv* env, jclass, jlong handle, jbyteArray data) {

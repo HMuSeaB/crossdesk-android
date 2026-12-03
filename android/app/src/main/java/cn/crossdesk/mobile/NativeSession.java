@@ -30,6 +30,7 @@ final class NativeSession implements AutoCloseable {
         void clipboard(String text);
         void statistics(RemoteNetworkStatistics.Snapshot value);
         default void fileTransfer(String name,double progress,boolean sending,File received) { }
+        default void fileBrowserMessage(JSONObject message) { }
         default void controlFeedback(String message) { }
         default void privacyChanged() { }
         default void displayResolutionFailed(long requestId) { }
@@ -288,6 +289,8 @@ final class NativeSession implements AutoCloseable {
                     double progress=event.getDouble("progress");boolean sending=event.getBoolean("sending");
                     ui(()->{if(sending&&(progress<0||progress>=1))sendingFile=false;
                         listener.fileTransfer(name,progress,sending,path.isEmpty()?null:new File(path));});
+                } else if (type == 12) {
+                    ui(() -> listener.fileBrowserMessage(event));
                 }
             } catch (Exception error) {
                 if (type == 3) fail(L10n.tr("设备身份保存失败，请检查安全存储"));
@@ -326,6 +329,10 @@ final class NativeSession implements AutoCloseable {
                 if(nPresenceRequest(handle,request.toString().getBytes(StandardCharsets.UTF_8)))presenceRequested=true;
             }catch(org.json.JSONException ignored){ }
         });
+    }
+    void sendFileBrowser(JSONObject request) {
+        byte[] bytes = request.toString().getBytes(StandardCharsets.UTF_8);
+        execute(() -> { if (connected) nFileBrowserSend(handle, bytes); });
     }
     void surface(Surface value) { execute(() -> { surface = value; if (handle != 0) nSurface(handle, value); }); }
     void pointer(float x, float y, int flag, int wheel) { execute(() -> { if (connected) nPointer(handle, x, y, flag, wheel); }); }
@@ -473,6 +480,7 @@ final class NativeSession implements AutoCloseable {
     private static native void nFileDirectory(long handle,String directory);
     private static native boolean nSendFile(long handle,String path,byte[] name);
     private static native boolean nPumpFiles(long handle);
+    private static native boolean nFileBrowserSend(long handle, byte[] data);
     private static native void nSurface(long handle, Surface surface);
     private static native void nVerifySignaling(long handle);
     private static native void nDestroy(long handle);

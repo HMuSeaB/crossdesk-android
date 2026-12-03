@@ -88,6 +88,9 @@ final class BackgroundSession implements NativeSession.Listener {
                 + (progress >= 1 ? L10n.tr(" · 已完成") : " · " + (int)(progress * 100) + "%");
         if (view != null) view.fileTransfer(name, progress, sending, received);
     }
+    @Override public void fileBrowserMessage(JSONObject message) {
+        if (view != null) view.fileBrowserMessage(message);
+    }
     @Override public void controlFeedback(String text) { if (view != null) view.controlFeedback(text); }
     @Override public void displayResolutionFailed(long requestId) { if(view!=null)view.displayResolutionFailed(requestId);else displayResolutions.expire(requestId); }
     @Override public void privacyChanged() { if (view != null) view.privacyChanged(); }
