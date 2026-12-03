@@ -459,6 +459,7 @@ extern "C" JNIEXPORT void JNICALL JNI_METHOD(nReady)(JNIEnv* env, jclass, jlong 
   auto* s = From(handle); if (!s || !s->controller) return;
   auto action = MakeHostInformation("CrossDesk Android", {}, true, "1.6.0", HostPlatform::Android);
   action.i.supports_video_codec_status = true;
+  action.i.supports_file_browser = true;
   if (preferences && env->GetArrayLength(preferences) <= 65536) {
     std::string bytes(env->GetArrayLength(preferences), '\0');
     env->GetByteArrayRegion(preferences, 0, bytes.size(), reinterpret_cast<jbyte*>(bytes.data()));
