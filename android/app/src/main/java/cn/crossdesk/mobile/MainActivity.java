@@ -125,6 +125,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private NativeSession documentSession;
     private java.io.File receivedFile,documentToSave;
     private RemoteFileBrowserDialog remoteFileBrowser;
+    private boolean fileBrowserOnlyMode;
     private final Runnable documentTimeout=()->{if(documentSession!=null&&!foreground)end(L10n.tr("文件选择已超时，会话已结束"));};
     private RemoteVideoSettings videoSettings=new RemoteVideoSettings(1);
     private final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
@@ -303,7 +304,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         remote.setText(formatId(preferences.getString("lastRemote","")));
         entry.addView(remote,new LinearLayout.LayoutParams(0,-1,1));
         TextView connect=ui.primary(L10n.tr("连接"),()->promptConnection(id()));connect.setContentDescription(L10n.tr("连接"));LinearLayout.LayoutParams buttonParams=ui.size(96,54);buttonParams.leftMargin=dp(10);entry.addView(connect,buttonParams);
-        Runnable update=()->{connect.setEnabled(!id().isEmpty());connect.setAlpha(id().isEmpty()?.45f:1);};update.run();
+        ui.gap(connection,10);
+        TextView browseFiles=ui.action(L10n.tr("直接浏览电脑文件（免开桌面）"),BLUE,()->promptFileBrowser(id()));
+        browseFiles.setTextSize(13);browseFiles.setMinHeight(dp(38));
+        browseFiles.setBackground(ui.background(SURFACE_ELEVATED,10));
+        connection.addView(browseFiles,ui.size(-1,38));
+        Runnable update=()->{boolean hasId=!id().isEmpty();connect.setEnabled(hasId);connect.setAlpha(hasId?1:.45f);browseFiles.setEnabled(hasId);browseFiles.setAlpha(hasId?1:.45f);};update.run();
         remote.addTextChangedListener(new TextWatcher(){boolean editing;public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){update.run();}public void afterTextChanged(Editable value){if(editing)return;String formatted=formatId(value.toString());if(!formatted.equals(value.toString())){editing=true;int cursor=remote.getSelectionStart(),digits=value.subSequence(0,Math.max(0,cursor)).toString().replaceAll("[^0-9]","").length();remote.setText(formatted);remote.setSelection(Math.min(formatted.length(),digits+Math.max(0,digits-1)/3));editing=false;}}});
         LinearLayout recent=column();recent.setPadding(dp(16),dp(16),dp(16),dp(16));ui.card(recent,18);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(20);content.addView(recent,p);
         JSONArray records=history.list(serverKey());recentPresence.watch(records,android.os.SystemClock.elapsedRealtime());LinearLayout heading=row();heading.addView(text(L10n.tr("最近连接"),20,true),new LinearLayout.LayoutParams(0,-2,1));
@@ -441,13 +447,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void showRecentActions(String server, JSONObject item) {
         String id = item.optString("id");
-        String[] actions = {L10n.tr("连接"), L10n.tr("修改名称"), L10n.tr("修改分组"), L10n.tr("删除记录")};
+        String[] actions = {L10n.tr("连接"), L10n.tr("浏览电脑文件"), L10n.tr("修改名称"), L10n.tr("修改分组"), L10n.tr("删除记录")};
         new AlertDialog.Builder(this).setTitle(RecentConnections.displayName(item)).setItems(actions, (dialog, index) -> {
             switch (index) {
                 case 0: promptConnection(id); break;
-                case 1: editRecentDevice(server, item, false); break;
-                case 2: editRecentDevice(server, item, true); break;
-                case 3: history.delete(server, id); home(""); break;
+                case 1: promptFileBrowser(id); break;
+                case 2: editRecentDevice(server, item, false); break;
+                case 3: editRecentDevice(server, item, true); break;
+                case 4: history.delete(server, id); home(""); break;
             }
         }).show();
     }
@@ -512,7 +519,15 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         });
         updateUngrouped.run();
     }
+    private void promptFileBrowser(String id){
+        fileBrowserOnlyMode=true;
+        promptConnectionInternal(id);
+    }
     private void promptConnection(String id){
+        fileBrowserOnlyMode=false;
+        promptConnectionInternal(id);
+    }
+    private void promptConnectionInternal(String id){
         if (session != null || (passwordDialog != null && passwordDialog.isShowing()) ||
                 (privacyDialog != null && privacyDialog.isShowing())) return;
         hideKeyboard();
@@ -668,7 +683,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
         if(session!=null){releaseKeys();session.close();session=null;}
         if(!foreground)stopSignaling();
-        pendingPassword="";activeSecret="";reconnectTarget="";reconnectAttempts=0;sessionConnectedAt=0;remoteClipboard="";lastSyncedClip="";hostPlatform="";displays=new JSONArray();ready=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        pendingPassword="";activeSecret="";reconnectTarget="";reconnectAttempts=0;sessionConnectedAt=0;remoteClipboard="";lastSyncedClip="";hostPlatform="";displays=new JSONArray();ready=false;fileBrowserOnlyMode=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(closeWindow){finish();return;}
         home(reason);
         appUpdates.checkNow();
@@ -1093,9 +1108,15 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             remoteFileBrowser=new RemoteFileBrowserDialog(this,new RemoteFileBrowserDialog.Transport(){
                 @Override public void send(JSONObject request){if(ready&&session!=null)session.sendFileBrowser(request);}
                 @Override public void saveReceivedFile(){MainActivity.this.saveReceivedFile();}
+                @Override public void onClosed(){
+                    if(fileBrowserOnlyMode&&session!=null){
+                        manualDisconnect=true;
+                        end("");
+                    }
+                }
             });
         }
-        remoteFileBrowser.show(receivedFile);
+        remoteFileBrowser.show(connectedRemote,receivedFile);
     }
     @Override public void controlFeedback(String message){
         toast(message);
@@ -1207,7 +1228,13 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         // Transport readiness can be reported again after ICE changes its selected path.
         // The first success consumes pendingPassword; a duplicate must not save it again.
         if(session==null||ready)return;ready=true;reconnectAttempts=0;if(sessionConnectedAt==0)sessionConnectedAt=android.os.SystemClock.elapsedRealtime();if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
-        try{history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);}catch(Exception error){toast(L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";sessionScreen(preferences.getBoolean("autoLandscape",false));
+        try{history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);}catch(Exception error){toast(L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";
+        if(fileBrowserOnlyMode){
+            session.control(2,0);
+            openRemoteFileBrowser();
+            return;
+        }
+        sessionScreen(preferences.getBoolean("autoLandscape",false));
         if(!canUsePictureInPicture())prepareBackgroundSession(true);
         if(videoSettings.supported&&videoSettings.requestId==0)updateVideoSettings(videoSettings.selection);
         if(foreground&&preferences.getBoolean("networkConsent",false))remoteVersionCheck.connected();
