@@ -610,7 +610,8 @@ extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nFileBrowserSend)(
   if (size <= 0 || size > 65536) return false;
   std::string bytes(size, '\0');
   env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
-  return !env->ExceptionCheck() && s->Send(kControlStream, bytes);
+  if (env->ExceptionCheck()) return false;
+  return MiniRtcSendReliableDataFrame(s->controller, bytes.data(), bytes.size(), kControlStream) == 0;
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nAnnouncementRequest)(
     JNIEnv* env, jclass, jlong handle, jbyteArray data) {
