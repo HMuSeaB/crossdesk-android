@@ -35,6 +35,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     final RemoteMouseInput mouseInput;
     java.util.function.IntConsumer videoBottomChanged;
     Runnable remoteFocusChanged;
+    Runnable threeFingerTap;
     ViewportListener viewportListener;
     private final GestureDetector gestures;
     private final ScrollInertiaHelper scrollInertia;
@@ -123,6 +124,14 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         gameMode = active;
         refreshCursorVisibility();
     }
+    boolean toggleFillScreen() {
+        boolean next = !viewport.isFillScreen();
+        viewport.setFillScreen(next);
+        viewport.reset();
+        fit();
+        return next;
+    }
+    boolean isFillScreen() { return viewport.isFillScreen(); }
     void setRelative(boolean value) { releaseMouse(); relative=value; }
     void setPointerAcceleration(boolean value) { pointerAcceleration = value; }
     void setShowLocalCursor(boolean value) { showLocalCursor = value; cursor.invalidate(); }
@@ -540,6 +549,14 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (action == MotionEvent.ACTION_UP && twoFinger && !viewOnly && !suppressPointerGesture()
+                    && twoFingerMaxCount == 3 && !pinching && !viewportPanActive
+                    && (android.os.SystemClock.elapsedRealtime() - twoFingerDownTime <= 350)) {
+                if (threeFingerTap != null) {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    threeFingerTap.run();
+                }
+            }
+            if (action == MotionEvent.ACTION_UP && twoFinger && !viewOnly && !suppressPointerGesture()
                     && twoFingerMaxCount == 2 && !twoFingerMoved && !pinching && !viewportPanActive
                     && (android.os.SystemClock.elapsedRealtime() - twoFingerDownTime <= 280)) {
                 if (!usesRelativeMotion(e)) {
@@ -605,7 +622,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             // A change of contacts establishes a new baseline without moving the image.
             pinchSpan = span;
             pinching = pinching && count >= 2 && canMoveViewport;
-            viewportPanActive = viewport.isZoomed() && viewport.contains(focusX, focusY);
+            viewportPanActive = viewport.canPan() && viewport.contains(focusX, focusY);
             scrollY = focusY;
             twoFingerScrolling = false;
             scrollInertia.begin(focusY, event.getEventTime());
@@ -620,7 +637,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             viewport.zoomBy(span / pinchSpan, twoFingerX, twoFingerY);
             pinchSpan = span;
         }
-        if (pinching || viewport.isZoomed()) {
+        if (pinching || viewport.canPan()) {
             twoFingerScrolling = false;
             scrollInertia.stop();
             // Pinches can start in the letterbox. A pan alone starts over the image.

@@ -8,13 +8,19 @@ final class RemoteViewport {
     private boolean edgePanned;
     private int keyboardInset;
     private float pointerInset;
+    private boolean fillScreen;
     private float scale = 1, offsetX, offsetY;
+
+    void setFillScreen(boolean value) { fillScreen = value; }
+    boolean isFillScreen() { return fillScreen; }
 
     void fit(int width, int height, int videoWidth, int videoHeight) {
         if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) return;
         containerWidth = width;
         containerHeight = height;
-        double fitScale = Math.min((double) width / videoWidth, (double) height / videoHeight);
+        double fitScale = fillScreen
+                ? Math.max((double) width / videoWidth, (double) height / videoHeight)
+                : Math.min((double) width / videoWidth, (double) height / videoHeight);
         baseWidth = Math.max(1, (int) (videoWidth * fitScale));
         baseHeight = Math.max(1, (int) (videoHeight * fitScale));
         // Match the integer positioning of Gravity.CENTER, including odd margins.
@@ -35,6 +41,7 @@ final class RemoteViewport {
     float left() { return baseLeft + baseWidth * (1 - scale) / 2 + offsetX; }
     float top() { return baseTop + baseHeight * (1 - scale) / 2 + offsetY; }
     boolean isZoomed() { return scale > 1.001f; }
+    boolean canPan() { return isZoomed() || width() > containerWidth + 1 || height() > containerHeight + 1; }
 
     boolean contains(float x, float y) {
         return baseWidth > 0 && baseHeight > 0 &&
@@ -131,9 +138,9 @@ final class RemoteViewport {
     void reset() { scale = 1; offsetX = offsetY = 0; edgePanned = false; }
 
     void constrainOffset() {
-        float maximumX = baseWidth * (scale - 1) / 2;
+        float maximumX = Math.max(baseWidth * (scale - 1) / 2f, (width() - containerWidth) / 2f);
         if (edgePanned && isZoomed()) maximumX += pointerInset;
-        float minimumY = -baseHeight * (scale - 1) / 2;
+        float minimumY = -Math.max(baseHeight * (scale - 1) / 2f, (height() - containerHeight) / 2f);
         float maximumY = -minimumY;
         if (edgePanned) {
             // Reserve 20% of the unobscured height regardless of zoom. If the

@@ -620,6 +620,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls=new SessionControls(this,ui,video::setKeyboardInset,new SessionControls.Actions(){
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
             public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void browseRemoteFiles(){openRemoteFileBrowser();}public void secureAttention(){MainActivity.this.secureAttention();}
+            public boolean toggleFillScreen(){return video!=null&&video.toggleFillScreen();}
+            public boolean isFillScreen(){return video!=null&&video.isFillScreen();}
             public void lockWorkstation(){if(ready&&session!=null)session.lockWorkstation();}
             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
             public void showDesktop(){if(ready&&session!=null)session.chord(68,new int[]{0x5B});}
@@ -652,6 +654,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         video.viewportListener=controls::onViewportRectChanged;
         privacyChanged();
         video.remoteFocusChanged=()->{if(controls!=null)controls.resetKeyboardContext();};
+        video.threeFingerTap=()->{if(controls!=null)controls.toggleKeyboardFromGesture();};
         controls.requestApplyInsets();
         video.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
             if(!pictureInPictureUi&&!isInPictureInPictureMode())updatePictureInPicture();

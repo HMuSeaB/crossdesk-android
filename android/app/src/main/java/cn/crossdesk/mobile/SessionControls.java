@@ -29,6 +29,8 @@ final class SessionControls extends FrameLayout {
         default void unlockWithBiometric() { }
         default void configureUnlockPassword() { }
         default void browseRemoteFiles() { }
+        default boolean toggleFillScreen() { return false; }
+        default boolean isFillScreen() { return false; }
     }
     private final MobileUi ui;
     private final Actions actions;
@@ -69,6 +71,8 @@ final class SessionControls extends FrameLayout {
         keyboardInsets(height,height>ui.dp(80),0);
     }
     private TextView videoFeedback,resolutionButton,resolutionFeedback;
+    private TextView gestureToast;
+    private final Runnable hideGestureToast = () -> { if (gestureToast != null) gestureToast.setVisibility(GONE); };
     private RemoteDisplayResolutions resolutions=new RemoteDisplayResolutions();
     private int resolutionDisplay;
     private android.app.AlertDialog resolutionDialog;
@@ -602,6 +606,23 @@ final class SessionControls extends FrameLayout {
                 body.addView(showHud,ui.size(-1,34));
             }
             privacyFeedback=ui.text("",11,false);privacyFeedback.setTextColor(SECONDARY);privacyFeedback.setPadding(0,ui.dp(7),0,0);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
+            ui.gap(body,6);
+            LinearLayout quickRow=ui.row();
+            TextView fillBtn=ui.action(actions.isFillScreen()?L10n.tr("适应屏幕"):L10n.tr("铺满全屏"),INK,null);
+            fillBtn.setTextSize(12);fillBtn.setMinHeight(ui.dp(34));
+            fillBtn.setBackground(ui.background(SURFACE_ELEVATED,8));
+            fillBtn.setOnClickListener(v->{
+                boolean fill=actions.toggleFillScreen();
+                fillBtn.setText(fill?L10n.tr("适应屏幕"):L10n.tr("铺满全屏"));
+                showGestureHint(fill?L10n.tr("画面：铺满全屏"):L10n.tr("画面：适应屏幕"));
+            });
+            TextView guideBtn=ui.action(L10n.tr("手势指南"),INK,()->{closeMenu();showGestureGuide();});
+            guideBtn.setTextSize(12);guideBtn.setMinHeight(ui.dp(34));
+            guideBtn.setBackground(ui.background(SURFACE_ELEVATED,8));
+            LinearLayout.LayoutParams gLp=new LinearLayout.LayoutParams(0,ui.dp(34),1);gLp.setMarginStart(ui.dp(6));
+            quickRow.addView(fillBtn,new LinearLayout.LayoutParams(0,ui.dp(34),1));
+            quickRow.addView(guideBtn,gLp);
+            body.addView(quickRow,ui.size(-1,34));
             ui.gap(body,7);
             TextView browseFiles=ui.action(L10n.tr("浏览电脑文件"),BLUE,()->{closeMenu();actions.browseRemoteFiles();});
             browseFiles.setTextSize(13);browseFiles.setMinHeight(ui.dp(34));
@@ -820,6 +841,46 @@ final class SessionControls extends FrameLayout {
         updateOrbIdleTimer();
     }
     boolean closeKeyboard(){return keyboard.close();}
+    void toggleKeyboardFromGesture(){
+        closeMenu();
+        toggleKeyboard();
+        showGestureHint(keyboard.isOpen()?L10n.tr("已打开键盘"):L10n.tr("已收起键盘"));
+    }
+    void showGestureHint(String message){
+        if(message==null||message.isEmpty())return;
+        if(gestureToast==null){
+            gestureToast=ui.text("",12,true);
+            gestureToast.setTextColor(Color.WHITE);
+            gestureToast.setPadding(ui.dp(14),ui.dp(7),ui.dp(14),ui.dp(7));
+            GradientDrawable bg=ui.background(0xCC1E1E22,16);
+            bg.setStroke(Math.max(1,ui.dp(0.75f)),0x55FFFFFF);
+            gestureToast.setBackground(bg);
+            LayoutParams lp=new LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
+            lp.topMargin=ui.dp(18);
+            addView(gestureToast,lp);
+        }
+        gestureToast.removeCallbacks(hideGestureToast);
+        gestureToast.setText(message);
+        gestureToast.setVisibility(VISIBLE);
+        gestureToast.bringToFront();
+        gestureToast.postDelayed(hideGestureToast,1400);
+    }
+    private void showGestureGuide(){
+        String guide = L10n.tr(
+            "• 单指轻触：鼠标左键点击\n"
+            + "• 单指滑动：触控模式下滚动页面，指针模式下移动光标\n"
+            + "• 单指长按后拖动：左键拖拽文件或框选文本\n"
+            + "• 双指轻触：鼠标右键点击\n"
+            + "• 双指上下滑：滚轮滚动\n"
+            + "• 双指捏合：1×–10× 缩放与拖动画面\n"
+            + "• 三指轻触：快捷打开 / 收起键盘"
+        );
+        new android.app.AlertDialog.Builder(getContext())
+            .setTitle(L10n.tr("手势操作指南"))
+            .setMessage(guide)
+            .setPositiveButton(L10n.tr("知道了"),null)
+            .show();
+    }
     void resetKeyboardContext(){keyboard.resetContext();}
     void keyboardInsets(int height,boolean visible,int navigation){keyboard.updateInsets(height,visible,navigation);}
     private void toggleKeyboard(){keyboard.bringToFront();keyboard.toggle();}
