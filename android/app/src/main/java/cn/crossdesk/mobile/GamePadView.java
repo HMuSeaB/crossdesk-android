@@ -1,5 +1,6 @@
 package cn.crossdesk.mobile;
 
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -13,6 +14,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.animation.OvershootInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -312,6 +314,11 @@ final class GamePadView extends FrameLayout {
         final android.util.SparseIntArray owners = new android.util.SparseIntArray();
         final android.util.SparseArray<PointF> last = new android.util.SparseArray<>();
         float stickX, stickY, downX, downY, dragX, dragY, pinchSpan;
+        // yu1dot elastic well: drawn stick deflection (unit vector, |v| in 0..1).
+        // stickX/stickY feed game input; visStickX/visStickY feed drawing only,
+        // so the spring-back after release never moves the game character.
+        float visStickX, visStickY;
+        private ValueAnimator stickReturnAnim;
         Control drag;
         int dragFinger = -1, pinchFinger = -1, pinchSize;
         boolean moved, tapToEdit;
@@ -331,15 +338,54 @@ final class GamePadView extends FrameLayout {
                 return;
             stickX = dx / len;
             stickY = dy / len;
+            if (stickReturnAnim != null) {
+                stickReturnAnim.cancel();
+                stickReturnAnim = null;
+            }
+            visStickX = stickX;
+            visStickY = stickY;
             session.gameInput(STICK, stickX, stickY, directions);
         }
         private void release() {
             owners.clear();
             last.clear();
             stickX = stickY = 0;
+            if (stickReturnAnim != null) {
+                stickReturnAnim.cancel();
+                stickReturnAnim = null;
+            }
+            visStickX = visStickY = 0;
             clearGesture();
             if (!editing) session.gameInput(0, 0, 0, 0);
             invalidate();
+        }
+        // Visual-only spring-back for the stick: the drawn knob + well relax
+        // to centre over ~220ms with a single overshoot (yu1dot Buttons
+        // release is ~217ms). The logical stick is already 0 and
+        // gameInput(0,0,0,0) has been sent; this animation never feeds input.
+        private void beginStickReturn() {
+            // Capture before cancelling: cancel() fires onAnimationEnd, which
+            // zeroes the visual vector.
+            final float startX = visStickX, startY = visStickY;
+            if (stickReturnAnim != null) stickReturnAnim.cancel();
+            if (startX == 0f && startY == 0f) return;
+            stickReturnAnim = ValueAnimator.ofFloat(0f, 1f);
+            stickReturnAnim.setDuration(220);
+            stickReturnAnim.setInterpolator(new OvershootInterpolator(2.0f));
+            stickReturnAnim.addUpdateListener(a -> {
+                float p = (float) a.getAnimatedValue();
+                visStickX = startX * (1f - p);
+                visStickY = startY * (1f - p);
+                invalidate();
+            });
+            stickReturnAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator a) {
+                    visStickX = visStickY = 0f;
+                    if (stickReturnAnim == a) stickReturnAnim = null;
+                    invalidate();
+                }
+            });
+            stickReturnAnim.start();
         }
         private void clearGesture() {
             drag = null;
@@ -465,8 +511,10 @@ final class GamePadView extends FrameLayout {
                     int id = owners.keyAt(i);
                     owners.removeAt(i);
                     last.remove(id);
-                    if (id == STICK)
+                    if (id == STICK) {
+                        beginStickReturn();
                         stickX = stickY = 0;
+                    }
                     if (id != LOOK)
                         session.gameInput(id, 0, 0, 0);
                 }
@@ -483,6 +531,23 @@ final class GamePadView extends FrameLayout {
                 int percent = selected && pinchSize > 0 ? pinchSize : c.size;
                 float r = c.radius * percent / c.size, scale = percent / 100f;
                 float x = moved && c == drag ? dragX : c.x, y = moved && c == drag ? dragY : c.y;
+                // yu1dot Analog Stick: the well stretches along the visual stick
+                // vector by up to +16% of its diameter at full deflection
+                // (measured +46..56px on a 315px well; perpendicular axis
+                // unchanged). The knob below stays circular and is drawn
+                // separately. Well radius is 56dp at size 100% (native
+                // Radius(): stick 56, buttons 26), so full stretch is ~18dp.
+                float wellMag = c.id == STICK ? (float) Math.hypot(visStickX, visStickY) : 0f;
+                boolean elasticWell = c.id == STICK && !editing && wellMag > 0.001f;
+                if (elasticWell) {
+                    float stretch = 1f + 0.16f * Math.min(1f, wellMag);
+                    float angle = (float) Math.toDegrees(Math.atan2(visStickY, visStickX));
+                    canvas.save();
+                    canvas.translate(x, y);
+                    canvas.rotate(angle);
+                    canvas.scale(stretch, 1f);
+                    canvas.translate(-x, -y);
+                }
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(selected ? 0xe0202020 : owners.indexOfKey(c.id) >= 0 ? 0xbe335d79 : 0x88404448);
                 canvas.drawCircle(x, y, r, paint);
@@ -495,10 +560,11 @@ final class GamePadView extends FrameLayout {
                 paint.setStrokeWidth(selected ? 3 : 1);
                 paint.setColor(selected ? 0xffffd341 : 0xbbffffff);
                 canvas.drawCircle(x, y, r, paint);
+                if (elasticWell) canvas.restore();
                 paint.setStyle(Paint.Style.FILL);
                 if (c.id == STICK) {
                     paint.setColor(0xaaeeeeee);
-                    canvas.drawCircle(x + stickX * 32 * scale, y + stickY * 32 * scale, 17 * scale, paint);
+                    canvas.drawCircle(x + visStickX * 32 * scale, y + visStickY * 32 * scale, 17 * scale, paint);
                 } else {
                     String label = keyName(c.key);
                     paint.setColor(Color.WHITE);
