@@ -1,5 +1,6 @@
 package cn.crossdesk.mobile;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.graphics.Canvas;
@@ -29,6 +30,7 @@ final class VirtualMouseBar extends LinearLayout {
     private final ScrollInertiaHelper wheelInertia;
     private int generation;
     private int mode = MODE_EXPANDED;
+    private ValueAnimator modePopAnim;
     Runnable onLayoutModeChanged;
 
     VirtualMouseBar(MobileUi ui, RemoteMouseInput input) {
@@ -178,7 +180,45 @@ final class VirtualMouseBar extends LinearLayout {
         mode = normalized;
         expandedPanel.setVisibility(normalized == MODE_EXPANDED ? VISIBLE : GONE);
         miniOrb.setVisibility(normalized == MODE_EXPANDED ? GONE : VISIBLE);
+        // yu1dot Tabs-add pop on the appearing panel: scale 0 -> 1.09 ->
+        // 0.985 -> 1 over 220ms, origin left bottom (measured). Scale only —
+        // LayoutParams (138x136 <-> 40x40) are swapped by syncMouseBarSize,
+        // never animated. Deferred with post(): a view just switched from
+        // GONE has height 0 until the pending layout pass runs, so popping
+        // synchronously would no-op. No pop in THUMB_SPLIT (the bar is
+        // hidden there; the overlay owns the screen).
+        final View popTarget = normalized == MODE_EXPANDED ? expandedPanel
+                : normalized == MODE_MINI ? miniOrb : null;
+        if (popTarget != null) popTarget.post(() -> playModePop(popTarget));
         if (notify && onLayoutModeChanged != null) onLayoutModeChanged.run();
+    }
+
+    private void playModePop(final View target) {
+        if (target == null || target.getHeight() == 0) return;
+        if (modePopAnim != null) modePopAnim.cancel();
+        target.setPivotX(0f);
+        target.setPivotY(target.getHeight());
+        target.setScaleX(0f);
+        target.setScaleY(0f);
+        modePopAnim = ValueAnimator.ofFloat(0f, 1f);
+        modePopAnim.setDuration(220);
+        modePopAnim.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue();
+            float s;
+            if (t < 0.55f) s = 1.09f * (t / 0.55f);
+            else if (t < 0.78f) s = 1.09f + (0.985f - 1.09f) * ((t - 0.55f) / 0.23f);
+            else s = 0.985f + (1f - 0.985f) * ((t - 0.78f) / 0.22f);
+            target.setScaleX(s);
+            target.setScaleY(s);
+        });
+        modePopAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                target.setScaleX(1f);
+                target.setScaleY(1f);
+                if (modePopAnim == a) modePopAnim = null;
+            }
+        });
+        modePopAnim.start();
     }
 
     void setCollapsed(boolean value) {
@@ -330,6 +370,13 @@ final class VirtualMouseBar extends LinearLayout {
             canvas.restore();
         }
     }
-    @Override protected void onDetachedFromWindow() { cancelInput(); super.onDetachedFromWindow(); }
+    @Override protected void onDetachedFromWindow() {
+        if (modePopAnim != null) {
+            modePopAnim.cancel();
+            modePopAnim = null;
+        }
+        cancelInput();
+        super.onDetachedFromWindow();
+    }
     @Override public void onWindowFocusChanged(boolean focused) { super.onWindowFocusChanged(focused); if (!focused) cancelInput(); }
 }

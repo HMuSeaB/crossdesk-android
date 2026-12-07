@@ -1,5 +1,6 @@
 package cn.crossdesk.mobile;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -10,6 +11,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -47,6 +49,9 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         this.input = input;
         this.onLayoutSaved = onLayoutSaved;
         setMotionEventSplittingEnabled(true);
+        // The orb well ring overflows the 44dp orb bounds at full stretch
+        // (+16%), so children must be allowed to draw outside their bounds.
+        setClipChildren(false);
         setClickable(false);
         setFocusable(false);
 
@@ -119,6 +124,8 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         if (wheelInertia != null) wheelInertia.stop();
         leftOrb.setPressedState(false);
         rightOrb.setPressedState(false);
+        leftOrb.snapWell();
+        rightOrb.snapWell();
         refreshWheelBackground(false);
     }
     @Override protected void onDetachedFromWindow() {
@@ -391,6 +398,16 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
         private boolean pressedState;
         private int pointer = -1, startedGeneration;
         private float lastRawX, lastRawY, startTransX, startTransY;
+        // yu1dot elastic well ring: visual drag vector (unit * magnitude
+        // 0..1). The ring is feedback only — input.drag(dx, dy) below is
+        // untouched. Base ring radius is the orb radius (ORB_DP 44); full
+        // stretch is +16% of its diameter (~7dp), matching the measured
+        // +46..56px on a 315px well. wellPaint is pre-allocated: onDraw
+        // must not gain new allocations.
+        private final Paint wellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float wellVecX, wellVecY;
+        private float dragStartRawX, dragStartRawY;
+        private ValueAnimator wellReturnAnim;
 
         MouseOrbButton(MobileUi ui, boolean isLeft) {
             super(ui.context);
@@ -399,6 +416,9 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             setClickable(true);
             setFocusable(true);
             setElevation(ui.dp(6));
+            wellPaint.setStyle(Paint.Style.STROKE);
+            wellPaint.setStrokeWidth(1f * density);
+            wellPaint.setColor(0x66FFFFFF);
         }
 
         void refreshAlpha() {
@@ -427,6 +447,13 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
                 lastRawY = event.getRawY();
                 startTransX = getTranslationX();
                 startTransY = getTranslationY();
+                dragStartRawX = event.getRawX();
+                dragStartRawY = event.getRawY();
+                if (wellReturnAnim != null) {
+                    wellReturnAnim.cancel();
+                    wellReturnAnim = null;
+                }
+                wellVecX = wellVecY = 0f;
                 if (!editingLayout) {
                     setPressedState(true);
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
@@ -448,6 +475,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
                 float dy = rawY - lastRawY;
                 lastRawX = rawX;
                 lastRawY = rawY;
+                updateWellVector((rawX - dragStartRawX) / density, (rawY - dragStartRawY) / density);
                 input.drag(dx, dy);
                 return true;
             }
@@ -455,6 +483,7 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
                     || (action == MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.getActionIndex()) == pointer)) {
                 if (!editingLayout) {
                     input.virtualButton(isLeft, false);
+                    beginWellReturn();
                 }
                 pointer = -1;
                 setPressedState(false);
@@ -464,11 +493,86 @@ final class ThumbSplitMouseOverlay extends FrameLayout {
             return true;
         }
 
+        // Stretch the well ring along the total drag displacement since
+        // DOWN, capped at full stretch (40dp of drag). Sub-4dp jitter is
+        // ignored, matching the 4dp dead zone in SessionControls.drag().
+        private void updateWellVector(float totalDxDp, float totalDyDp) {
+            if (editingLayout) return;
+            float len = (float) Math.hypot(totalDxDp, totalDyDp);
+            float nx, ny;
+            if (len < 4f) {
+                nx = ny = 0f;
+            } else {
+                float mag = Math.min(1f, len / 40f);
+                nx = totalDxDp / len * mag;
+                ny = totalDyDp / len * mag;
+            }
+            if (nx != wellVecX || ny != wellVecY) {
+                wellVecX = nx;
+                wellVecY = ny;
+                invalidate();
+            }
+        }
+
+        // Visual-only spring-back (~220ms, single overshoot). virtualButton
+        // (false) above already fired; this animation never feeds input.
+        private void beginWellReturn() {
+            // Capture before cancelling: cancel() fires onAnimationEnd, which
+            // zeroes the visual vector.
+            final float sx = wellVecX, sy = wellVecY;
+            if (wellReturnAnim != null) wellReturnAnim.cancel();
+            if (sx == 0f && sy == 0f) return;
+            wellReturnAnim = ValueAnimator.ofFloat(0f, 1f);
+            wellReturnAnim.setDuration(220);
+            wellReturnAnim.setInterpolator(new OvershootInterpolator(2.0f));
+            wellReturnAnim.addUpdateListener(a -> {
+                float p = (float) a.getAnimatedValue();
+                wellVecX = sx * (1f - p);
+                wellVecY = sy * (1f - p);
+                invalidate();
+            });
+            wellReturnAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator a) {
+                    wellVecX = wellVecY = 0f;
+                    if (wellReturnAnim == a) wellReturnAnim = null;
+                    invalidate();
+                }
+            });
+            wellReturnAnim.start();
+        }
+
+        void snapWell() {
+            if (wellReturnAnim != null) {
+                wellReturnAnim.cancel();
+                wellReturnAnim = null;
+            }
+            if (wellVecX != 0f || wellVecY != 0f) {
+                wellVecX = wellVecY = 0f;
+                invalidate();
+            }
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float cx = getWidth() / 2f;
             float cy = getHeight() / 2f;
             float radius = Math.min(getWidth(), getHeight()) / 2f - 1.5f * density;
+
+            // yu1dot Analog Stick: elastic well ring stretched along the
+            // drag vector, up to +16% of the orb diameter at full deflection
+            // (measured +46..56px on a 315px well). Ring only — the orb and
+            // its mouse glyph never deform. Disabled while editing layout.
+            float wellMag = (float) Math.hypot(wellVecX, wellVecY);
+            if (!editingLayout && wellMag > 0.001f) {
+                float stretch = 1f + 0.16f * Math.min(1f, wellMag);
+                float angle = (float) Math.toDegrees(Math.atan2(wellVecY, wellVecX));
+                canvas.save();
+                canvas.translate(cx, cy);
+                canvas.rotate(angle);
+                canvas.scale(stretch, 1f);
+                canvas.drawCircle(0, 0, radius + 3f * density, wellPaint);
+                canvas.restore();
+            }
 
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(pressedState ? 0xE63A8BFF : 0x881E1E24);

@@ -3,6 +3,7 @@ package cn.crossdesk.mobile;
 import android.content.Context;
 import android.graphics.Color;
 import android.view.*;
+import android.view.animation.OvershootInterpolator;
 import android.widget.*;
 import java.util.function.IntConsumer;
 import static cn.crossdesk.mobile.MobileUi.*;
@@ -208,6 +209,20 @@ final class SessionControls extends FrameLayout {
         btn.setPadding(ui.dp(4),ui.dp(4),ui.dp(4),ui.dp(4));
         btn.setClickable(true);btn.setFocusable(true);
         btn.setBackground(ui.background(0x00000000,10));
+        // yu1dot Buttons press: whole-button horizontal squash (wider +
+        // shorter), volume-preserving (1.06 x 0.94 = 0.996). Touch listener
+        // only — the click / long-click wiring below is untouched; returning
+        // false keeps both working.
+        btn.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(1.06f).scaleY(0.94f).setDuration(100).start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                    .setInterpolator(new OvershootInterpolator(2.0f)).start();
+            }
+            return false;
+        });
         btn.addView(ui.icon(iconName,Color.WHITE),ui.size(18,18));
         ui.gap(btn,2);
         TextView text=ui.text(label,9,false);
