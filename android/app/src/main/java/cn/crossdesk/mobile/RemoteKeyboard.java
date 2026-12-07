@@ -27,6 +27,7 @@ final class RemoteKeyboard extends LinearLayout {
     private final TextView[] tabLabels = new TextView[3];
     private final View[] tabIndicators = new View[3];
     private final RemoteShortcutPanel shortcutPanel;
+    private final int touchSlop;
 
     private String hostPlatform = "unknown";
     private int mode = MODE_IME;
@@ -35,6 +36,9 @@ final class RemoteKeyboard extends LinearLayout {
     private boolean comboMode = false;
     private final Set<Integer> modifiers = new LinkedHashSet<>();
     private final SparseIntArray heights = new SparseIntArray();
+    private LinearLayout grid;
+    private float swipeStartX, swipeStartY;
+    private boolean trackingSwipe, swipingPage;
     private boolean opened, imeVisible, measuring, switching;
     private int imeHeight, navigationBottom, layoutWidth, layoutHeight, revision, lastInsetsHeight = -1, lastInsetsKey;
     private CancellationSignal transition;
@@ -44,6 +48,7 @@ final class RemoteKeyboard extends LinearLayout {
         this.ui = ui;
         this.actions = actions;
         this.changed = changed;
+        this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setOrientation(VERTICAL);
         setVisibility(GONE);
         setClickable(true);
@@ -334,6 +339,7 @@ final class RemoteKeyboard extends LinearLayout {
         if (layoutWidth == width && layoutHeight == height) return;
         layoutWidth = width;
         layoutHeight = height;
+        grid = null;
         keys.removeAllViews();
 
         if (mode == MODE_SHORTCUTS) {
@@ -380,7 +386,7 @@ final class RemoteKeyboard extends LinearLayout {
         keys.addView(modBar, new LayoutParams(-1, ui.dp(38)));
 
         // Keyboard rows (4 rows, 10 columns each)
-        LinearLayout grid = ui.column();
+        grid = ui.column();
         keys.addView(grid, new LayoutParams(-1, 0, 1));
 
         String[][] rows;
@@ -407,19 +413,20 @@ final class RemoteKeyboard extends LinearLayout {
         LinearLayout dots = ui.row();
         dots.setGravity(Gravity.CENTER);
         dots.setClickable(true);
-        dots.setOnClickListener(v -> { functions = !functions; layoutWidth = layoutHeight = 0; render(); });
+        dots.setOnClickListener(v -> { feedback(v); functions = !functions; layoutWidth = layoutHeight = 0; render(); });
         for (int i = 0; i < 2; i++) {
             final boolean targetFn = (i == 1);
             View dot = new View(getContext());
-            dot.setBackground(ui.background((functions == targetFn) ? Color.WHITE : 0xFF555761, 2));
+            boolean active = (functions == targetFn);
+            dot.setBackground(ui.background(active ? Color.WHITE : 0xFF555761, 2));
             dot.setOnClickListener(v -> {
-                if (functions != targetFn) { functions = targetFn; layoutWidth = layoutHeight = 0; render(); }
+                if (functions != targetFn) { feedback(v); functions = targetFn; layoutWidth = layoutHeight = 0; render(); }
             });
-            LayoutParams dp = new LayoutParams(ui.dp(18), ui.dp(3.5f));
-            dp.setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(2));
+            LayoutParams dp = new LayoutParams(ui.dp(active ? 24 : 14), ui.dp(4));
+            dp.setMargins(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(4));
             dots.addView(dot, dp);
         }
-        keys.addView(dots, new LayoutParams(-1, ui.dp(16)));
+        keys.addView(dots, new LayoutParams(-1, ui.dp(24)));
     }
 
     private LinearLayout buildKeyRow(String[] values) {
@@ -529,6 +536,83 @@ final class RemoteKeyboard extends LinearLayout {
             modifiers.clear();
             layoutWidth = layoutHeight = 0;
             render();
+        }
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (!opened || mode != MODE_COMPUTER || grid == null) {
+            trackingSwipe = swipingPage = false;
+            return false;
+        }
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                trackingSwipe = ev.getY() > toolbar.getBottom();
+                swipingPage = false;
+                swipeStartX = ev.getX();
+                swipeStartY = ev.getY();
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if (!trackingSwipe) return false;
+                float dx = ev.getX() - swipeStartX;
+                float dy = ev.getY() - swipeStartY;
+                if (!swipingPage && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    swipingPage = true;
+                    return true;
+                }
+                return false;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                trackingSwipe = swipingPage = false;
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    @Override public boolean onTouchEvent(MotionEvent ev) {
+        if (!opened || mode != MODE_COMPUTER || grid == null) return super.onTouchEvent(ev);
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                trackingSwipe = ev.getY() > toolbar.getBottom();
+                swipingPage = false;
+                swipeStartX = ev.getX();
+                swipeStartY = ev.getY();
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!trackingSwipe) return true;
+                float dx = ev.getX() - swipeStartX;
+                float dy = ev.getY() - swipeStartY;
+                if (!swipingPage && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                    swipingPage = true;
+                }
+                if (swipingPage) {
+                    boolean validDirection = (!functions && dx < 0) || (functions && dx > 0);
+                    grid.setTranslationX(dx * (validDirection ? 0.45f : 0.15f));
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                if (swipingPage) {
+                    float totalDx = ev.getX() - swipeStartX;
+                    float threshold = Math.max(ui.dp(42), getWidth() * 0.12f);
+                    swipingPage = false;
+                    trackingSwipe = false;
+                    if (ev.getActionMasked() == MotionEvent.ACTION_UP
+                            && ((!functions && totalDx < -threshold) || (functions && totalDx > threshold))) {
+                        functions = !functions;
+                        feedback(this);
+                        layoutWidth = layoutHeight = 0;
+                        render();
+                    } else {
+                        grid.animate().translationX(0f).setDuration(140).start();
+                    }
+                    return true;
+                }
+                trackingSwipe = false;
+                return true;
+            default:
+                return super.onTouchEvent(ev);
         }
     }
 

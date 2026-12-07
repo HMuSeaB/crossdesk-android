@@ -168,13 +168,17 @@ final class VirtualMouseBar extends LinearLayout {
     RemoteMouseInput mouseInput() { return input; }
 
     void setMode(int value) {
+        setMode(value, true);
+    }
+
+    void setMode(int value, boolean notify) {
         int normalized = Math.max(MODE_EXPANDED, Math.min(MODE_MINI, value));
         if (mode == normalized) return;
         cancelInput();
         mode = normalized;
         expandedPanel.setVisibility(normalized == MODE_EXPANDED ? VISIBLE : GONE);
         miniOrb.setVisibility(normalized == MODE_EXPANDED ? GONE : VISIBLE);
-        if (onLayoutModeChanged != null) onLayoutModeChanged.run();
+        if (notify && onLayoutModeChanged != null) onLayoutModeChanged.run();
     }
 
     void setCollapsed(boolean value) {

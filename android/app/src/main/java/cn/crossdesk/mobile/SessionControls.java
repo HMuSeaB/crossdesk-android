@@ -22,6 +22,7 @@ final class SessionControls extends FrameLayout {
         default void virtualMouseModeChanged(int mode) { }
         default void saveThumbMouseLayout(String json) { }
         default void moveCursorTo(float x, float y) { }
+        default void moveVirtualMouse(float tipX, float tipY, float stepDx, float stepDy, float overflowX, float overflowY) { moveCursorTo(tipX, tipY); }
         default void toggleViewOnly() { }
         default void togglePrivacy() { }
         default void showDesktop() { }
@@ -60,7 +61,7 @@ final class SessionControls extends FrameLayout {
     private MobileUi.Icon sideBarToggleIcon;
     private boolean sideBarExpanded = true, remoteLocked;
     private float mouseX = Float.NaN, mouseY = Float.NaN;
-    private boolean mouseVisible = true, pictureInPicture;
+    private boolean mouseVisible = true, pictureInPicture, mouseAutoCollapsedForKeyboard;
     private ScrollView menuScroll;
     private int menuColumns=3;
     private final ViewTreeObserver.OnGlobalLayoutListener legacyKeyboardLayout=this::legacyKeyboardLayout;
@@ -103,7 +104,8 @@ final class SessionControls extends FrameLayout {
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
         this.keyboardInsetChanged = keyboardInsetChanged;
-        keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();});
+        keyboard=new RemoteKeyboard(context,ui,actions,()->{updateSideBarVisibility();requestLayout();positionMouse();});
+        keyboard.setElevation(ui.dp(10));
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
         // This container must remain transparent to remote touch outside its controls.
         waiting=ui.column();waiting.setMinimumWidth(ui.dp(200));waiting.setGravity(Gravity.CENTER);waiting.setPadding(ui.dp(20),ui.dp(20),ui.dp(20),ui.dp(20));waiting.setBackground(ui.background(0xB0202024,14));
@@ -402,14 +404,11 @@ final class SessionControls extends FrameLayout {
             if(thumbOverlay!=null)thumbOverlay.resetTouches();
         };
         drag(bar.dragHandle,bar,null,null);
-        drag(bar.miniOrb,bar,()->bar.setMode(VirtualMouseBar.MODE_EXPANDED),null);
+        drag(bar.miniOrb,bar,()->{mouseAutoCollapsedForKeyboard=false;bar.setMode(VirtualMouseBar.MODE_EXPANDED);},null);
         bar.onLayoutModeChanged=()->{
             mouseMode=bar.mode();
             actions.virtualMouseModeChanged(mouseMode);
-            ViewGroup.LayoutParams lp=bar.getLayoutParams();
-            lp.width=ui.dp(bar.currentWidthDp());
-            lp.height=ui.dp(bar.currentHeightDp());
-            bar.setLayoutParams(lp);
+            syncMouseBarSize();
             positionMouse();
             if(menu!=null&&menuPage.equals("controls"))openMenu("controls");
         };
@@ -429,9 +428,9 @@ final class SessionControls extends FrameLayout {
     }
     private void updateSideBarVisibility(){
         if(sideBar==null)return;
-        boolean show=!pictureInPicture&&waiting.getVisibility()==GONE;
+        boolean show=!pictureInPicture&&waiting.getVisibility()==GONE&&!keyboard.isOpen();
         sideBar.setVisibility(show?VISIBLE:GONE);
-        if(orb!=null)orb.setVisibility((!pictureInPicture&&!show)?VISIBLE:GONE);
+        if(orb!=null)orb.setVisibility((!pictureInPicture&&waiting.getVisibility()!=GONE&&!keyboard.isOpen())?VISIBLE:GONE);
     }
     private void toggleMouse(){
         if(viewOnly){actions.toggleViewOnly();return;}
@@ -447,6 +446,22 @@ final class SessionControls extends FrameLayout {
         boolean next=!thumbOverlay.isEditingLayout();
         thumbOverlay.setEditingLayout(next);
         Toast.makeText(getContext(),L10n.tr(next?"拖动调整左右键和滚轮位置，长按「鼠标」锁定":"已锁定指针按键位置"),Toast.LENGTH_SHORT).show();
+    }
+    private int mouseRightAvoid() {
+        if (sideBar != null && sideBar.getVisibility() == VISIBLE) {
+            return Math.max(ui.dp(60), sideBar.getWidth() + ui.dp(16));
+        }
+        return ui.dp(8);
+    }
+    private void syncMouseBarSize() {
+        if (mouseBar == null) return;
+        ViewGroup.LayoutParams lp = mouseBar.getLayoutParams();
+        if (lp == null) return;
+        int w = ui.dp(mouseBar.currentWidthDp()), h = ui.dp(mouseBar.currentHeightDp());
+        if (lp.width != w || lp.height != h) {
+            lp.width = w; lp.height = h;
+            mouseBar.setLayoutParams(lp);
+        }
     }
     private void positionMouse(){
         if(mouseBar==null)return;
@@ -477,13 +492,28 @@ final class SessionControls extends FrameLayout {
             thumbOverlay.resetTouches();
             thumbOverlay.setVisibility(GONE);
         }
-        float width=ui.dp(mouseBar.currentWidthDp()),height=ui.dp(mouseBar.currentHeightDp()),gap=ui.dp(6),margin=ui.dp(8);
-        float x = Float.isNaN(mouseX) ? getWidth() - width - ui.dp(16) : mouseX;
-        float y = Float.isNaN(mouseY) ? getHeight() - height - ui.dp(24) : mouseY;
-        float maxY = getHeight() - height - margin;
-        if (keyboard.isOpen() && keyboard.getHeight() > 0)
-            maxY = Math.min(maxY, keyboard.getY() - height - gap);
-        mouseBar.setTranslationX(bound(x,margin,getWidth()-width-margin));
+        float gap=ui.dp(6),margin=ui.dp(8);
+        boolean kbOpen=keyboard.isOpen()&&keyboard.getHeight()>0;
+        if(kbOpen){
+            float availableTop=keyboard.getY()-margin-gap;
+            if(mouseBar.mode()==VirtualMouseBar.MODE_EXPANDED&&availableTop<ui.dp(VirtualMouseBar.HEIGHT_DP)){
+                mouseAutoCollapsedForKeyboard=true;
+                mouseBar.setMode(VirtualMouseBar.MODE_MINI,false);
+                syncMouseBarSize();
+            }
+        }else if(mouseAutoCollapsedForKeyboard){
+            mouseAutoCollapsedForKeyboard=false;
+            mouseBar.setMode(mouseMode,false);
+            syncMouseBarSize();
+        }
+        float width=ui.dp(mouseBar.currentWidthDp()),height=ui.dp(mouseBar.currentHeightDp());
+        int rightAvoid=mouseRightAvoid();
+        float maxX=Math.max(margin,getWidth()-width-rightAvoid);
+        float maxY=Math.max(margin,getHeight()-height-margin);
+        if(kbOpen)maxY=Math.max(margin,Math.min(maxY,keyboard.getY()-height-gap));
+        float x=Float.isNaN(mouseX)?getWidth()-width-Math.max(ui.dp(16),rightAvoid):mouseX;
+        float y=Float.isNaN(mouseY)?getHeight()-height-ui.dp(24):mouseY;
+        mouseBar.setTranslationX(bound(x,margin,maxX));
         mouseBar.setTranslationY(bound(y,margin,maxY));
         mouseBar.setVisibility(VISIBLE);
     }
@@ -852,7 +882,7 @@ final class SessionControls extends FrameLayout {
             gestureToast=ui.text("",12,true);
             gestureToast.setTextColor(Color.WHITE);
             gestureToast.setPadding(ui.dp(14),ui.dp(7),ui.dp(14),ui.dp(7));
-            GradientDrawable bg=ui.background(0xCC1E1E22,16);
+            android.graphics.drawable.GradientDrawable bg=ui.background(0xCC1E1E22,16);
             bg.setStroke(Math.max(1,ui.dp(0.75f)),0x55FFFFFF);
             gestureToast.setBackground(bg);
             LayoutParams lp=new LayoutParams(-2,-2,Gravity.TOP|Gravity.CENTER_HORIZONTAL);
@@ -889,7 +919,7 @@ final class SessionControls extends FrameLayout {
     private void drag(View handle,View target,Runnable tap,Runnable longPress){
         if (tap != null) handle.setOnClickListener(v -> tap.run());
         handle.setOnTouchListener(new View.OnTouchListener() {
-            float startX, startY, originX, originY;
+            float startX, startY, lastRawX, lastRawY, originX, originY;
             boolean moved, longPressed;
             int pointer = -1;
             final Runnable longPressTask = () -> {
@@ -912,7 +942,8 @@ final class SessionControls extends FrameLayout {
                             originX = target.getX(); originY = target.getY();
                         }
                         pointer = event.getPointerId(0);
-                        startX = event.getRawX(); startY = event.getRawY();
+                        startX = lastRawX = event.getRawX();
+                        startY = lastRawY = event.getRawY();
                         moved = false;
                         longPressed = false;
                         handle.removeCallbacks(longPressTask);
@@ -924,8 +955,11 @@ final class SessionControls extends FrameLayout {
                         break;
                     case MotionEvent.ACTION_MOVE:
                         if (event.getPointerId(0) != pointer) break;
-                        float dx = event.getRawX() - startX, dy = event.getRawY() - startY;
+                        float rawX = event.getRawX(), rawY = event.getRawY();
+                        float dx = rawX - startX, dy = rawY - startY;
                         if (!moved && Math.hypot(dx, dy) <= ui.dp(4)) break;
+                        float stepDx = rawX - lastRawX, stepDy = rawY - lastRawY;
+                        lastRawX = rawX; lastRawY = rawY;
                         moved = true;
                         handle.removeCallbacks(longPressTask);
                         if (target == orb) {
@@ -934,15 +968,32 @@ final class SessionControls extends FrameLayout {
                             orbY = bound(originY + dy, ui.dp(8), getHeight() - orb.getHeight() - ui.dp(8));
                             if (menu != null) closeMenu();
                             layoutOrb();
-                        } else {
-                            int margin = ui.dp(8);
-                            float x = bound(originX + dx, margin, getWidth() - target.getWidth() - margin);
-                            float y = bound(originY + dy, margin, getHeight() - target.getHeight() - margin);
-                            mouseX = x; mouseY = y;
-                            positionMouse();
-                            if (target == mouseBar && handle == mouseBar.dragHandle) {
-                                actions.moveCursorTo(originX + dx - ui.dp(8), originY + dy - ui.dp(8));
+                        } else if (target == mouseBar && handle == mouseBar.dragHandle) {
+                            float margin = ui.dp(8), gap = ui.dp(6);
+                            float w = ui.dp(mouseBar.currentWidthDp()), h = ui.dp(mouseBar.currentHeightDp());
+                            float maxX = Math.max(margin, getWidth() - w - mouseRightAvoid());
+                            float maxY = Math.max(margin, getHeight() - h - margin);
+                            if (keyboard.isOpen() && keyboard.getHeight() > 0) {
+                                maxY = Math.max(margin, Math.min(maxY, keyboard.getY() - h - gap));
                             }
+                            float desiredX = mouseBar.getTranslationX() + stepDx;
+                            float desiredY = mouseBar.getTranslationY() + stepDy;
+                            float clampedX = bound(desiredX, margin, maxX);
+                            float clampedY = bound(desiredY, margin, maxY);
+                            mouseX = clampedX; mouseY = clampedY;
+                            positionMouse();
+                            actions.moveVirtualMouse(clampedX - ui.dp(8), clampedY - ui.dp(8),
+                                    stepDx, stepDy, desiredX - clampedX, desiredY - clampedY);
+                        } else {
+                            float margin = ui.dp(8);
+                            float maxX = Math.max(margin, getWidth() - target.getWidth() - mouseRightAvoid());
+                            float maxY = Math.max(margin, getHeight() - target.getHeight() - margin);
+                            if (keyboard.isOpen() && keyboard.getHeight() > 0) {
+                                maxY = Math.max(margin, Math.min(maxY, keyboard.getY() - target.getHeight() - ui.dp(6)));
+                            }
+                            mouseX = bound(originX + dx, margin, maxX);
+                            mouseY = bound(originY + dy, margin, maxY);
+                            positionMouse();
                         }
                         positionPrivacyNotice();
                         break;

@@ -6,6 +6,7 @@ final class RemoteViewport {
     private static final float MINIMUM_VISIBLE_HEIGHT_FRACTION = .2f;
     private int baseWidth, baseHeight, baseLeft, baseTop, containerWidth, containerHeight;
     private boolean edgePanned;
+    private boolean mouseEdgePanned;
     private int keyboardInset;
     private float pointerInset;
     private boolean fillScreen;
@@ -116,6 +117,52 @@ final class RemoteViewport {
         return true;
     }
 
+    boolean panForVirtualMouse(float tipX, float tipY, float stepDx, float stepDy,
+                                 float overflowX, float overflowY, float edgeInset) {
+        if (baseWidth == 0 || baseHeight == 0 || containerWidth <= 0 || containerHeight <= 0) return false;
+        int visibleHeight = Math.max(0, containerHeight - keyboardInset);
+        if (visibleHeight == 0) return false;
+
+        float panX = 0, panY = 0;
+        if (overflowX != 0) {
+            panX = -overflowX;
+        } else if ((isZoomed() || mouseEdgePanned) &&
+                ((stepDx > 0 && tipX >= containerWidth - edgeInset) || (stepDx < 0 && tipX <= edgeInset))) {
+            panX = -stepDx;
+        } else if (!isZoomed() && mouseEdgePanned && offsetX != 0) {
+            if ((offsetX < 0 && stepDx < 0 && tipX < containerWidth * 0.4f)
+                    || (offsetX > 0 && stepDx > 0 && tipX > containerWidth * 0.6f)) {
+                float restore = -stepDx;
+                panX = offsetX < 0 ? Math.min(restore, -offsetX) : Math.max(restore, -offsetX);
+            }
+        }
+
+        if (overflowY != 0) {
+            panY = -overflowY;
+        } else if ((isZoomed() || keyboardInset > 0 || mouseEdgePanned) &&
+                ((stepDy > 0 && tipY >= visibleHeight - edgeInset) || (stepDy < 0 && tipY <= edgeInset))) {
+            panY = -stepDy;
+        } else if (!isZoomed() && keyboardInset == 0 && mouseEdgePanned && offsetY != 0) {
+            if ((offsetY < 0 && stepDy < 0 && tipY < visibleHeight * 0.4f)
+                    || (offsetY > 0 && stepDy > 0 && tipY > visibleHeight * 0.6f)) {
+                float restore = -stepDy;
+                panY = offsetY < 0 ? Math.min(restore, -offsetY) : Math.max(restore, -offsetY);
+            }
+        }
+
+        if (panX == 0 && panY == 0) return false;
+        edgePanned = true;
+        mouseEdgePanned = true;
+        panBy(panX, panY);
+        if (!isZoomed() && keyboardInset == 0 && Math.abs(offsetX) < 0.5f && Math.abs(offsetY) < 0.5f) {
+            offsetX = 0;
+            offsetY = 0;
+            mouseEdgePanned = false;
+            edgePanned = false;
+        }
+        return true;
+    }
+
     // Keep room for the cursor glyph when its hotspot reaches a screen edge.
     private static float followPointer(float position, float length, float inset) {
         float margin = Math.min(inset, length / 2);
@@ -135,11 +182,21 @@ final class RemoteViewport {
         if (scale > 1 && !isZoomed()) reset();
     }
 
-    void reset() { scale = 1; offsetX = offsetY = 0; edgePanned = false; }
+    void reset() { scale = 1; offsetX = offsetY = 0; edgePanned = false; mouseEdgePanned = false; }
 
     void constrainOffset() {
         float maximumX = Math.max(baseWidth * (scale - 1) / 2f, (width() - containerWidth) / 2f);
-        if (edgePanned && isZoomed()) maximumX += pointerInset;
+        float minimumX = -maximumX;
+        if (edgePanned && isZoomed()) {
+            minimumX -= pointerInset;
+            maximumX += pointerInset;
+        }
+        if (mouseEdgePanned) {
+            float visibleWidth = Math.min(width(), containerWidth * MINIMUM_VISIBLE_HEIGHT_FRACTION);
+            float centerX = baseLeft + baseWidth / 2f;
+            minimumX = Math.min(minimumX, visibleWidth - centerX - width() / 2);
+            maximumX = Math.max(maximumX, containerWidth - visibleWidth - centerX + width() / 2);
+        }
         float minimumY = -Math.max(baseHeight * (scale - 1) / 2f, (height() - containerHeight) / 2f);
         float maximumY = -minimumY;
         if (edgePanned) {
@@ -151,7 +208,7 @@ final class RemoteViewport {
             minimumY = visibleHeight - centerY - height() / 2;
             maximumY = availableHeight - visibleHeight - centerY + height() / 2;
         }
-        offsetX = clamp(offsetX, -maximumX, maximumX);
+        offsetX = clamp(offsetX, minimumX, maximumX);
         offsetY = clamp(offsetY, minimumY, maximumY);
     }
 

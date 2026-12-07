@@ -637,6 +637,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public void virtualMouseModeChanged(int mode){preferences.edit().putInt("virtualMouseMode",mode).apply();}
             public void saveThumbMouseLayout(String json){preferences.edit().putString("thumbMouseLayout",json).apply();}
             public void moveCursorTo(float x,float y){if(!viewOnly&&ready&&video!=null)video.moveCursorAtViewCoords(x,y);}
+            public void moveVirtualMouse(float tipX,float tipY,float stepDx,float stepDy,float overflowX,float overflowY){if(!viewOnly&&ready&&video!=null)video.moveVirtualMouse(tipX,tipY,stepDx,stepDy,overflowX,overflowY);}
             public void toggleViewOnly(){viewOnly=!viewOnly;if(video!=null)video.setViewOnly(viewOnly);if(controls!=null)controls.setViewOnly(viewOnly);toast(L10n.tr(viewOnly?"已开启仅观看模式":"已恢复触控操作"));}
             public void displayResolution(RemoteDisplayResolutions.Mode mode){updateDisplayResolution(mode);}
             public void videoSettings(int field,int value){RemoteVideoSettings.Values old=MainActivity.this.videoSettings.selection;updateVideoSettings(new RemoteVideoSettings.Values(field==0?value:old.quality,field==1?value:old.frameRate,field==2?value:old.preference));}

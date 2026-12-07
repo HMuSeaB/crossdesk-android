@@ -351,6 +351,19 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         mouseInput.move(x, y);
         cursor.invalidate();
     }
+    void moveVirtualMouse(float tipX, float tipY, float stepDx, float stepDy, float overflowX, float overflowY) {
+        if (viewOnly || pictureInPicture || viewport.width() <= 0 || viewport.height() <= 0) return;
+        if (viewport.panForVirtualMouse(tipX, tipY, stepDx, stepDy, overflowX, overflowY,
+                24 * getResources().getDisplayMetrics().density)) {
+            applyViewport();
+        }
+        lastLocalPointerMoveAt = android.os.SystemClock.elapsedRealtime();
+        x = viewport.normalizedX(tipX);
+        y = viewport.normalizedY(tipY);
+        lastX = tipX; lastY = tipY;
+        mouseInput.move(x, y);
+        cursor.invalidate();
+    }
     private boolean point(MotionEvent e) {
         if (viewOnly || gameMode) return false;
         boolean touchpad = usesRelativeMotion(e);
