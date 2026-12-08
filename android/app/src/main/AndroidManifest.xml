@@ -6,9 +6,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+<<<<<<< local-pro
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <application android:name=".CrossDeskApplication" android:localeConfig="@xml/locales_config"
         android:theme="@style/AppTheme" android:label="CrossDesk Pro"
+=======
+    <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
+    <!-- Keep physical Back key events (device and scan code) available to the remote controller. -->
+    <application android:name=".CrossDeskApplication" android:localeConfig="@xml/locales_config"
+        android:enableOnBackInvokedCallback="false"
+        android:theme="@style/AppTheme" android:label="CrossDesk"
+>>>>>>> upstream-new (v1.7.9-20261208)
         android:icon="@mipmap/ic_launcher" android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

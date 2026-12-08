@@ -21,8 +21,12 @@ final class VirtualMouseBar extends LinearLayout {
     static final int MODE_EXPANDED = 0, MODE_THUMB_SPLIT = 1, MODE_MINI = 2;
     static final int WIDTH_DP = 138, HEIGHT_DP = 136, MINI_DP = 40;
     final FrameLayout dragHandle;
+<<<<<<< local-pro
     final View miniOrb;
     private final LinearLayout expandedPanel;
+=======
+    final int pointerLift;
+>>>>>>> upstream-new (v1.7.9-20261208)
     private final RemoteMouseInput input;
     private final MobileUi ui;
     private final TextView[] keys = new TextView[3];
@@ -38,8 +42,14 @@ final class VirtualMouseBar extends LinearLayout {
                     if (keys[1] instanceof WheelKey) ((WheelKey) keys[1]).advance(delta);
                 });
         setOrientation(VERTICAL);
+<<<<<<< local-pro
         setClipChildren(false);
         setClipToPadding(false);
+=======
+        GradientDrawable shell = ui.background(Color.WHITE, 18);
+        shell.setStroke(ui.dp(.5f), 0xFFD4DAE2);
+        setBackground(shell);
+>>>>>>> upstream-new (v1.7.9-20261208)
         setMotionEventSplittingEnabled(true);
 
         expandedPanel = ui.row();
@@ -156,6 +166,7 @@ final class VirtualMouseBar extends LinearLayout {
         setContentDescription(L10n.tr("虚拟鼠标"));
     }
 
+<<<<<<< local-pro
     void setDragActive(boolean active) {
         dragHandle.setBackgroundColor(active ? 0xE685B8FF : Color.TRANSPARENT);
     }
@@ -185,6 +196,8 @@ final class VirtualMouseBar extends LinearLayout {
         setMode(value ? MODE_MINI : MODE_EXPANDED);
     }
 
+=======
+>>>>>>> upstream-new (v1.7.9-20261208)
     @SuppressLint("ClickableViewAccessibility") // Touch sends real down/up; performClick serves accessibility only.
     private TextView key(String description, int index) {
         TextView key = index == 1 ? new WheelKey(ui) : new TextView(ui.context);
