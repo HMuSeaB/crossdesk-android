@@ -8,9 +8,9 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,11 +18,18 @@ import android.widget.TextView;
 /** Touch ownership continues outside the original key bounds. */
 @SuppressLint("ViewConstructor")
 final class VirtualMouseBar extends LinearLayout {
+<<<<<<< local-pro
     static final int MODE_EXPANDED = 0, MODE_THUMB_SPLIT = 1, MODE_MINI = 2;
     static final int WIDTH_DP = 138, HEIGHT_DP = 136, MINI_DP = 40;
     final FrameLayout dragHandle;
     final View miniOrb;
     private final LinearLayout expandedPanel;
+=======
+    static final int WIDTH_DP = 140, HEIGHT_DP = 68, PINNED_HEIGHT_DP = 48;
+    static final int PINNED_CURSOR_EXTENT_DP = 16;
+    final FrameLayout dragHandle;
+    final int pointerLift;
+>>>>>>> upstream-new (v1.7.10-20261211)
     private final RemoteMouseInput input;
     private final MobileUi ui;
     private final TextView[] keys = new TextView[3];
@@ -38,6 +45,7 @@ final class VirtualMouseBar extends LinearLayout {
                     if (keys[1] instanceof WheelKey) ((WheelKey) keys[1]).advance(delta);
                 });
         setOrientation(VERTICAL);
+<<<<<<< local-pro
         setClipChildren(false);
         setClipToPadding(false);
         setMotionEventSplittingEnabled(true);
@@ -57,6 +65,23 @@ final class VirtualMouseBar extends LinearLayout {
 
         LinearLayout topKeys = ui.row();
         topKeys.setMotionEventSplittingEnabled(true);
+=======
+        GradientDrawable shell = ui.background(Color.WHITE, 18);
+        shell.setStroke(ui.dp(.5f), 0xFFD4DAE2);
+        setBackground(shell);
+        setMotionEventSplittingEnabled(true);
+        dragHandle = new FrameLayout(ui.context);
+        dragHandle.setContentDescription(L10n.tr("拖动虚拟鼠标"));
+        View grip = new View(ui.context);
+        grip.setBackground(ui.background(MobileUi.SECONDARY, 2));
+        dragHandle.addView(grip, new FrameLayout.LayoutParams(ui.dp(28), ui.dp(3), Gravity.CENTER));
+        addView(dragHandle, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(20)));
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        row.setMotionEventSplittingEnabled(true);
+        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(PINNED_HEIGHT_DP)));
+>>>>>>> upstream-new (v1.7.10-20261211)
         keys[0] = key(L10n.tr("鼠标左键，按住并拖动，松开结束拖拽"), 0);
         keys[2] = key(L10n.tr("鼠标右键，按住并拖动，松开结束拖拽"), 2);
         topKeys.addView(keys[0], new LayoutParams(0, ui.dp(68), 1));
@@ -156,6 +181,7 @@ final class VirtualMouseBar extends LinearLayout {
         setContentDescription(L10n.tr("虚拟鼠标"));
     }
 
+<<<<<<< local-pro
     void setDragActive(boolean active) {
         dragHandle.setBackgroundColor(active ? 0xE685B8FF : Color.TRANSPARENT);
     }
@@ -183,6 +209,16 @@ final class VirtualMouseBar extends LinearLayout {
 
     void setCollapsed(boolean value) {
         setMode(value ? MODE_MINI : MODE_EXPANDED);
+=======
+    void setPinned(boolean pinned) {
+        dragHandle.setVisibility(pinned ? GONE : VISIBLE);
+        android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        int height = ui.dp(pinned ? PINNED_HEIGHT_DP : HEIGHT_DP);
+        if (params != null && params.height != height) {
+            params.height = height;
+            setLayoutParams(params);
+        }
+>>>>>>> upstream-new (v1.7.10-20261211)
     }
 
     @SuppressLint("ClickableViewAccessibility") // Touch sends real down/up; performClick serves accessibility only.
