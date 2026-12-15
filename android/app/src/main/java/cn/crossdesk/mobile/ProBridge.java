@@ -95,6 +95,17 @@ public final class ProBridge {
         return new MobileUi(context).action(label, color, click);
     }
 
+    public static View segmentedControl(Context context, String[] labels, int selected, java.util.function.IntConsumer onSelect) {
+        return new SegmentedControl(new MobileUi(context), labels, selected, true, onSelect);
+    }
+
+    public static LinearLayout card(Context context, int radiusDp) {
+        MobileUi ui = new MobileUi(context);
+        LinearLayout card = ui.column();
+        ui.card(card, radiusDp);
+        return card;
+    }
+
     public static void divider(Context context, LinearLayout parent) {
         new MobileUi(context).divider(parent);
     }

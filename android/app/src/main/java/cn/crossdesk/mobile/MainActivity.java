@@ -1098,6 +1098,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         ui.gap(content, 28);
     }
 
+    private void proSettingsPage(){ cn.crossdesk.mobile.pro.ProSettingsPlugin.renderPage(this, formPage("pro_settings", L10n.tr("Pro 扩展插件"), this::settings)); }
     private void settings(){ settings(false); }
     private void settings(boolean serverExpanded){
         LinearLayout content=formPage("settings",L10n.tr("设置"),()->home(""));
@@ -1143,7 +1144,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         link(backup,L10n.tr("导出配置"),L10n.tr("加密备份"),this::promptExportConfig);
         ui.divider(backup);
         link(backup,L10n.tr("导入配置"),L10n.tr("从文件恢复"),this::launchImportConfig);
-        ui.gap(content,28);LinearLayout proSection=section(content,L10n.tr("Pro 扩展插件"),MobileUi.SETTINGS_CARD_RADIUS);cn.crossdesk.mobile.pro.ProSettingsPlugin.appendSettingsSection(this,proSection);
+        ui.gap(content,28);LinearLayout proSection=section(content,L10n.tr("Pro 扩展插件"),MobileUi.SETTINGS_CARD_RADIUS);link(proSection,L10n.tr("扩展功能与手势"),L10n.tr("分类管理"),this::proSettingsPage);
         ui.gap(content,28);LinearLayout about=section(content,"",MobileUi.SETTINGS_CARD_RADIUS);LinearLayout aboutLink=link(about,L10n.tr("关于"),L10n.tr("新版本"),this::about);aboutUpdateRow=aboutLink;
         aboutUpdateLabel=(TextView)aboutLink.getChildAt(1);aboutUpdateLabel.setPadding(0,0,dp(8),0);
         aboutUpdateDot=updateDot();LinearLayout.LayoutParams dotPosition=new LinearLayout.LayoutParams(dp(8),dp(8));dotPosition.setMarginEnd(dp(8));aboutLink.addView(aboutUpdateDot,2,dotPosition);renderAppUpdates();
