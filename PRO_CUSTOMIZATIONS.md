@@ -30,18 +30,17 @@
 | `side_bar` | 右侧边栏功能区 | `true` | `ProSideBarPlugin.java` | 右侧可折叠竖向快捷栏（展开/收起、操作、键盘、鼠标、麦克风、文件、桌面、窗口、解锁）；开启时自动隐藏右上角重复的 CD 悬浮球 |
 | `back_gesture` | 横屏侧滑退出确认 | `true` | `MainActivity.back()` + `SessionControls.dismissPanelOnBack()` | 全屏远控时返回手势/左边缘右滑：若面板或键盘打开则先关闭，无面板时弹出断开确认弹窗防误触退出 |
 | `scroll_inertia` | 双指惯性滚动 | `true` | `ProScrollInertiaPlugin.java` | 双指快速滑动松手后继续平滑惯性滚动 |
-| `classic_mouse` | 经典拟物虚拟鼠标 | `true` | `ProClassicMousePlugin.java` | 经典银色拟物大鼠标（左/右键、可滑动滚轮条与上下微调箭头、中间拖动手柄、`×` 收起为左下角迷你悬浮球）。**与 `thumb_mouse` 互斥** |
-| `thumb_mouse` | 拇指分屏鼠标 | `false` | `ProThumbSplitMousePlugin.java` | 双拇指左右键球与边缘滚轮条。**与 `classic_mouse` 互斥**；`pro_mouse_migrated_v1` 会在升级后自动清理旧版残留开启状态 |
+| `classic_mouse` | 经典拟物虚拟鼠标 | `true` | `ProClassicMousePlugin.java` | 屏幕触控模式下的深黑风格经典虚拟鼠标（左/右键、可滑动滚轮条与上下微调箭头、可拖动底部手柄联动光标与边缘平移、`×` 收起为迷你悬浮球） |
+| `thumb_mouse` | 拇指分屏鼠标 | `true` | `ProThumbSplitMousePlugin.java` | 鼠标指针模式下的双拇指左右键球与边缘滚轮条 |
 | `long_press_right_click` | 单指长按右键 | `true` | `RemoteVideoView.java` (`longPressArmed`) | 单指触控模式下：长按到达阈值且震动反馈后，原地松手触发右键；若长按后继续拖动，则自动转为左键按住拖拽，松手释放左键 |
 | `pointer_accel` | 自然指针加速 | `true` | `RemoteVideoView.java` (`moveRelative`) | 鼠标指针模式下快速滑动自动提高相对移动速度，慢速移动保持精确 |
 | `show_local_cursor` | 显示远程指针 | `true` | `RemoteVideoView.java` (`Cursor`) | 在本地画面叠加渲染电脑端光标图标 |
 | `legacy_file_browser` | 旧版文件浏览弹窗 | `true` | `ProFileBrowserPlugin.java` | 使用带书签与快捷目录（桌面/下载/文档等）的弹窗浏览远端文件 |
 | `biometric_unlock` | 本地生物识别锁 | `true` | `ProBiometricUnlockPlugin.java` | 使用本机指纹/面容快速解锁已保存的电脑锁屏密码 |
 
-> **三种虚拟鼠标切换说明**：
-> - 开启 `classic_mouse` → 经典银色拟物鼠标（自动关闭 `thumb_mouse`）。
-> - 开启 `thumb_mouse` → 拇指分屏鼠标（自动关闭 `classic_mouse`）。
-> - 两者同时关闭 → 回退显示上游原版黑色虚拟鼠标（`VirtualMouseBar`）。
+> **双模式虚拟鼠标切换说明**：
+> - **屏幕触控模式**（`!relative`）：当 `classic_mouse` 开启时显示深黑经典虚拟鼠标（否则回退上游 `VirtualMouseBar`）。
+> - **鼠标指针模式**（`relative`）：当 `thumb_mouse` 开启时显示拇指分屏鼠标（否则回退上游 `VirtualMouseBar`）。
 
 ---
 
@@ -57,21 +56,22 @@
 
 2. **`SessionControls.java`**
    - 挂载 `proStatsHud`、`proSideBar`、`proClassicMouse`、`proThumbMouse`、`proFileBrowser`。
-   - `positionMouse()`：按 `THUMB_MOUSE` -> `CLASSIC_MOUSE` -> 原版 `VirtualMouseBar` 顺序控制虚拟鼠标显示，并在面板打开时保持 `proSideBar` 可见、隐藏冗余 CD 悬浮球。
+   - `positionMouse()`：按当前交互模式自动选择（鼠标指针模式 `relative && THUMB_MOUSE` 显示拇指分屏；屏幕触控模式 `!relative && CLASSIC_MOUSE` 显示深黑经典虚拟鼠标；否则回退 `VirtualMouseBar`），并在面板打开时保持 `proSideBar` 可见、隐藏冗余 CD 悬浮球；支持 `attachProClassicDrag(...)` 拖动并重新约束横竖屏边界。
    - `openMenu("controls")`：增加「屏幕触控 | 鼠标指针」双模式切换栏、「铺满全屏 / 适应屏幕」、「手势指南」弹窗及「浏览电脑文件」按钮，隐藏已收进侧边栏的重复瓷砖。
    - `cancelMouseInput()`：统一释放 `gameVideo`、`mouseBar`、`proThumbMouse`、`proClassicMouse`、`gamePad`。
 
 3. **`RemoteVideoView.java`**
    - `proViewportGap` 回调：将画面上下/左右黑边间隙实时通知 `ProStatsHudPlugin` 与 `ProSideBarPlugin` 实现不挡画面的黑边停靠。
-   - `proThumbMouseSink()`：向 `ProClassicMousePlugin` 与 `ProThumbSplitMousePlugin` 提供移动、拖拽、左/右键、滚轮与释放接口。
+   - `proThumbMouseSink()` + `moveCursorAtViewCoords(...)` + `moveVirtualMouse(...)`：分别支持按键拖拽与底部拖动直接移动远程光标。
    - `scrollInertia`：接入 `ProScrollInertiaPlugin`。
    - 触控增强：接入 `LONG_PRESS_RIGHT_CLICK`、`POINTER_ACCEL`、`SHOW_LOCAL_CURSOR` 与 `fillScreen`。
 
-4. **`RemoteKeyboard.java`**
-   - 显式恢复 3 页签切换栏：`手机输入法 | 电脑键盘 | 快捷键`（`proImeTab` / `proCompTab` / `proShortTab`）。
+4. **`RemoteKeyboard.java` & `RemoteShortcutPanel.java`**
+   - `RemoteKeyboard.java` 显式恢复 3 页签切换栏：`手机输入法 | 电脑键盘 | 快捷键`（`proImeTab` / `proCompTab` / `proShortTab`）。
+   - `RemoteShortcutPanel.java` 去掉每页 6 个的翻页限制，改为竖屏 4 列 / 横屏 5 列全量平铺滚动展示。
 
 5. **`RemoteViewport.java`**
-   - `fit(...)` 增加 `fillScreen` 模式（铺满屏幕裁剪 vs 适应屏幕留黑边）。
+   - `fit(...)` 增加 `fillScreen` 模式（铺满屏幕裁剪 vs 适应屏幕留黑边）与 `panForVirtualMouse(...)`（虚拟鼠标推到边缘时反向平移桌面）。
 
 6. **`android/native/xmake.lua`**
    - `add_mobile_direct_connection("../..")`
