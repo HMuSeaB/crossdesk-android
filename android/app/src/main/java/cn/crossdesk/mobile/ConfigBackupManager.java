@@ -126,7 +126,7 @@ final class ConfigBackupManager {
         prefs.put("autoLandscape", settings.getBoolean("autoLandscape", false));
         prefs.put("autoClipboard", settings.getBoolean("autoClipboard", true));
         prefs.put("lastRemote", settings.getString("lastRemote", ""));
-        prefs.put("virtualMouseMode", settings.getInt("virtualMouseMode", VirtualMouseBar.MODE_EXPANDED));
+        prefs.put("virtualMouseMode", settings.getInt("virtualMouseMode", 0));
         prefs.put("thumbMouseLayout", settings.getString("thumbMouseLayout", ""));
         prefs.put("pointerAcceleration", settings.getBoolean("pointerAcceleration", true));
         prefs.put("showRemotePointer", settings.getBoolean("showRemotePointer", true));
@@ -246,8 +246,7 @@ final class ConfigBackupManager {
             settingsEditor.putBoolean("autoClipboard", prefObj.optBoolean("autoClipboard", true));
             settingsEditor.putString("lastRemote", prefObj.optString("lastRemote", ""));
             if (prefObj.has("virtualMouseMode")) {
-                int vmMode = Math.max(VirtualMouseBar.MODE_EXPANDED,
-                        Math.min(VirtualMouseBar.MODE_MINI, prefObj.optInt("virtualMouseMode", VirtualMouseBar.MODE_EXPANDED)));
+                int vmMode = Math.max(0, Math.min(2, prefObj.optInt("virtualMouseMode", 0)));
                 settingsEditor.putInt("virtualMouseMode", vmMode);
             }
             if (prefObj.has("thumbMouseLayout") && prefObj.opt("thumbMouseLayout") instanceof String) {
