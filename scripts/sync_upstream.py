@@ -62,6 +62,7 @@ def rewrite_content(local_rel: str, raw: bytes) -> bytes:
         ("libs/controller", "core/controller"),
         ("libs/wire", "core/wire"),
         ("apps/android/", "android/"),
+        ("ROOT = ANDROID.parents[1]", "ROOT = ANDROID.parent"),
         ("rootProject.file('../../scripts/generate_mobile_cursors.py')", "rootProject.file('../scripts/generate_mobile_cursors.py')"),
     )
     for old, new in replacements:

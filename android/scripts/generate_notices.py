@@ -7,7 +7,7 @@ import subprocess
 from urllib.parse import quote
 
 ANDROID = Path(__file__).resolve().parents[1]
-ROOT = ANDROID.parents[1]
+ROOT = ANDROID.parent
 COMPONENTS = {
     'asio', 'concurrentqueue', 'dav1d', 'glib', 'inih', 'nlohmann_json',
     'kcp', 'libdatachannel', 'libffi', 'libnice', 'libsrtp', 'libyuv',
