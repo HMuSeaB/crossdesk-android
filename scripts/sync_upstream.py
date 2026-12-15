@@ -39,8 +39,20 @@ def map_upstream_path(rel_path: str) -> str | None:
         return "core/controller/" + rel_path[len("libs/controller/"):]
     if rel_path.startswith("apps/desktop/src/network/lan/"):
         return "core/lan/" + rel_path[len("apps/desktop/src/network/lan/"):]
-    if rel_path in ("apps/desktop/src/common/private_file.h", "apps/desktop/src/common/private_file.cpp"):
+    if rel_path in (
+        "apps/desktop/src/common/private_file.h",
+        "apps/desktop/src/common/private_file.cpp",
+        "apps/desktop/src/common/windows_unlock_credentials.h",
+        "apps/desktop/src/common/credential_store.h",
+    ):
         return "core/common/" + Path(rel_path).name
+    if rel_path in (
+        "apps/desktop/src/gui/runtime/cursor_image_decode.cpp",
+        "apps/desktop/src/gui/runtime/unlock_exchange.h",
+        "apps/desktop/src/gui/runtime/unlock_exchange.cpp",
+        "apps/desktop/src/thumbnail/stb_image.h",
+    ):
+        return rel_path
     return None
 
 
@@ -67,6 +79,9 @@ def rewrite_content(local_rel: str, raw: bytes) -> bytes:
         ("'name': 'cn.crossdesk.mobile'", "'name': 'cn.crossdesk.mobile.pro'"),
         ("parents[3] / 'PRIVACY.md'", "parents[2] / 'PRIVACY.md'"),
         ("rootProject.file('../../scripts/generate_mobile_cursors.py')", "rootProject.file('../scripts/generate_mobile_cursors.py')"),
+        ('add_mobile_direct_connection("../../..")', 'add_mobile_direct_connection("../..")'),
+        ('"../../../apps/desktop/', '"../../apps/desktop/'),
+        ('add_shflags("-Wl,-z,max-page-size=16384", "-Wl,-z,common-page-size=16384", {force = true})', 'add_shflags("-Wl,-z,max-page-size=16384", "-Wl,-z,common-page-size=16384", "-Wl,--no-undefined", {force = true})'),
     )
     for old, new in replacements:
         text = text.replace(old, new)
