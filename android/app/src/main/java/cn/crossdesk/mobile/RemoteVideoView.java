@@ -86,7 +86,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private boolean scrollInertiaTracking;
     // 双指轻点抬起后要按落点补一次右键，位置在第二指按下时确定。
     private float rightClickX, rightClickY;
-    private boolean dragging, mouseStrokeActive, multiFinger, relative, viewportPanActive;
+    private boolean dragging, mouseStrokeActive, multiFinger, relative, viewportPanActive, longPressArmed;
+    private float longPressStartX, longPressStartY;
     private float lastX,lastY,gestureX,gestureY;
     private float pinchSpan;
     private long touchRevision;
@@ -271,7 +272,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     void refreshCursorVisibility() {
         if (gameMouseRequested && !canCaptureGameMouse()) releaseMouse();
-        boolean hide = pictureInPicture || (gameMode && session.supportsRelativeMouse());
+        boolean hide = pictureInPicture || (gameMode && session.supportsRelativeMouse()) || !ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SHOW_LOCAL_CURSOR);
         cursor.setVisibility(hide ? GONE : VISIBLE);
         cursor.updateHardwareIcon();
         cursor.invalidate();
@@ -634,6 +635,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (pictureInPicture || viewport.width() <= 0 || viewport.height() <= 0) return;
         if (!Float.isFinite(dx) || !Float.isFinite(dy) || (dx == 0 && dy == 0)) return;
         if (virtualMouse != null) { moveMouseBar(dx, dy); return; }
+        if (ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.POINTER_ACCEL)) {
+            float speed = (float) Math.hypot(dx, dy) / Math.max(1f, getResources().getDisplayMetrics().density);
+            float gain = Math.min(2.6f, 1.0f + speed * 0.045f);
+            dx *= gain;
+            dy *= gain;
+        }
         float nextX = Math.max(0, Math.min(1, x + dx / viewport.width()));
         float nextY = Math.max(0, Math.min(1, y + dy / viewport.height()));
         viewport.panForPointer(nextX, nextY, 18 * getResources().getDisplayMetrics().density);
@@ -1153,6 +1160,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
 
     private void endFinger() {
         gestureHandler.removeCallbacks(holdFinger);
+        longPressArmed = false;
         if (fingerDown != null) fingerDown.recycle();
         fingerDown = null;
     }
@@ -1161,9 +1169,16 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (fingerDown == null || multiFinger || fingerMoved || suppressPointerGesture() ||
                 pictureInPicture || session.isViewOnly() || !point(fingerDown)) return;
         twoFingerTap.cancel();
+        lastTapTime = -1;
+        if (ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.LONG_PRESS_RIGHT_CLICK)) {
+            longPressArmed = true;
+            longPressStartX = fingerDownX;
+            longPressStartY = fingerDownY;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            return;
+        }
         mouseInput.gestureLeft(true);
         dragging = true;
-        lastTapTime = -1;
     }
 
     private void singleFinger(MotionEvent event) {
@@ -1188,6 +1203,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             fingerSample(event, MotionEvent.ACTION_MOVE, event.getHistoricalX(h), event.getHistoricalY(h));
         }
         fingerSample(event, action, event.getX(), event.getY());
+        if (longPressArmed && !dragging && action == MotionEvent.ACTION_UP && !suppressPointerGesture()) {
+            longPressArmed = false;
+            if (point(event)) click(3, 4);
+            return;
+        }
         if (!dragging && !fingerMoved && !mouseInput.hasVirtualButton() &&
                 action == MotionEvent.ACTION_UP && !suppressPointerGesture() &&
                 point(event, true, action, fingerDownX, fingerDownY)) {
@@ -1201,6 +1221,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
 
     private void fingerSample(MotionEvent event, int action, float px, float py) {
+        if (longPressArmed && Math.hypot(px - longPressStartX, py - longPressStartY) > fingerTapRadius) {
+            longPressArmed = false;
+            mouseInput.gestureLeft(true);
+            dragging = true;
+        }
         if (!fingerMoved && Math.hypot(px - fingerDownX, py - fingerDownY) > fingerTapRadius) {
             fingerMoved = true;
             gestureHandler.removeCallbacks(holdFinger);

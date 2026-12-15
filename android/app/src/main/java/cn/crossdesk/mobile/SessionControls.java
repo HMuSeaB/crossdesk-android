@@ -47,6 +47,8 @@ final class SessionControls extends FrameLayout {
     private cn.crossdesk.mobile.pro.ProStatsHudPlugin proStatsHud;
     private cn.crossdesk.mobile.pro.ProSideBarPlugin proSideBar;
     private cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin proThumbMouse;
+    private cn.crossdesk.mobile.pro.ProClassicMousePlugin proClassicMouse;
+    private boolean proClassicPositioned;
     private cn.crossdesk.mobile.pro.ProFileBrowserPlugin proFileBrowser;
     private boolean mouseVisible = true, pictureInPicture;
     private ScrollView menuScroll;
@@ -313,7 +315,7 @@ final class SessionControls extends FrameLayout {
         drag(bar.dragHandle,bar,null);
         bar.setVisibility(GONE);
     }
-    void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput();if(proThumbMouse!=null)proThumbMouse.cancelInput();if(gameActive)gamePad.release();}
+    void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput();if(proThumbMouse!=null)proThumbMouse.cancelInput();if(proClassicMouse!=null)proClassicMouse.cancelInput();if(gameActive)gamePad.release();}
     void setPictureInPicture(boolean value){
         pictureInPicture=value;
         if(value){cancelMouseInput();closeMenu();closeKeyboard();}
@@ -339,6 +341,30 @@ final class SessionControls extends FrameLayout {
             return;
         }
         if (proThumbMouse != null) proThumbMouse.setVisibility(GONE);
+        boolean useClassic = visible && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.CLASSIC_MOUSE);
+        if (useClassic) {
+            if (proClassicMouse == null) {
+                proClassicMouse = new cn.crossdesk.mobile.pro.ProClassicMousePlugin(getContext(), gameVideo.proThumbMouseSink());
+                proClassicMouse.onLayoutModeChanged = this::positionMouse;
+                addView(proClassicMouse, new LayoutParams(ui.dp(cn.crossdesk.mobile.pro.ProClassicMousePlugin.WIDTH_DP), ui.dp(cn.crossdesk.mobile.pro.ProClassicMousePlugin.HEIGHT_DP), Gravity.TOP | Gravity.LEFT));
+                drag(proClassicMouse.dragHandle, proClassicMouse, null);
+                drag(proClassicMouse.miniOrb, proClassicMouse, () -> proClassicMouse.setMode(cn.crossdesk.mobile.pro.ProClassicMousePlugin.MODE_EXPANDED));
+            }
+            int w = ui.dp(proClassicMouse.currentWidthDp());
+            int h = ui.dp(proClassicMouse.currentHeightDp());
+            LayoutParams clp = (LayoutParams) proClassicMouse.getLayoutParams();
+            if (clp.width != w || clp.height != h) { clp.width = w; clp.height = h; proClassicMouse.setLayoutParams(clp); }
+            if (!proClassicPositioned && getWidth() > 0 && getHeight() > 0) {
+                proClassicPositioned = true;
+                proClassicMouse.setX(Math.max(ui.dp(12), getWidth() - w - ui.dp(68)));
+                proClassicMouse.setY(Math.max(ui.dp(12), getHeight() - h - ui.dp(18)));
+            }
+            proClassicMouse.setVisibility(VISIBLE);
+            mouseBar.setVisibility(GONE);
+            gameVideo.positionMouseBar(null, 0, 0);
+            return;
+        }
+        if (proClassicMouse != null) proClassicMouse.setVisibility(GONE);
         if (!visible) {
             if (mouseBar.getVisibility() == VISIBLE) cancelMouseInput();
             mouseBar.setVisibility(GONE);
