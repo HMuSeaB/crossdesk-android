@@ -11,6 +11,9 @@ final class RemoteViewport {
     private float keyboardMargin, keyboardMouseOffset;
     private float lastInputY = Float.NaN, keyboardAnchorY = Float.NaN, pinchLift = Float.NaN;
     private float scale = 1, offsetX, offsetY;
+    private boolean fillScreen;
+    void setFillScreen(boolean value) { fillScreen = value; }
+    boolean isFillScreen() { return fillScreen; }
     private boolean freelyPanned;
 
     boolean fit(int width, int height, int videoWidth, int videoHeight) {
@@ -19,7 +22,7 @@ final class RemoteViewport {
         if (resized) clearMouseBarAdjustment();
         containerWidth = width;
         containerHeight = height;
-        double fitScale = Math.min((double) width / videoWidth, (double) height / videoHeight);
+        double fitScale = fillScreen ? Math.max((double) width / videoWidth, (double) height / videoHeight) : Math.min((double) width / videoWidth, (double) height / videoHeight);
         baseWidth = Math.max(1, (int) (videoWidth * fitScale));
         baseHeight = Math.max(1, (int) (videoHeight * fitScale));
         // Match the integer positioning of Gravity.CENTER, including odd margins.

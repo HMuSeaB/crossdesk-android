@@ -55,8 +55,16 @@ final class RemoteKeyboard extends LinearLayout {
         header.addView(editor,new FrameLayout.LayoutParams(1,1,Gravity.BOTTOM));
         toolbar=ui.row();toolbar.setGravity(Gravity.CENTER_VERTICAL);toolbar.setPadding(ui.dp(6),0,ui.dp(6),0);
         header.addView(toolbar,new FrameLayout.LayoutParams(-1,-1));
-        switchButton=button(L10n.tr("电脑键盘"),()->{shortcuts=false;switchKeyboard();});switchButton.setPadding(ui.dp(8),0,ui.dp(8),0);
-        toolbar.addView(switchButton,new LayoutParams(-2,-1));
+        switchButton=button(L10n.tr("电脑键盘"),()->{shortcuts=false;switchKeyboard();});switchButton.setVisibility(GONE);
+        LinearLayout proTabs = ui.row(); proTabs.setGravity(Gravity.CENTER_VERTICAL);
+        proImeTab = button(L10n.tr("手机输入法"), () -> { if (computer) { shortcuts = false; switchKeyboard(); } else if (shortcuts) { shortcuts = false; render(); } });
+        proCompTab = button(L10n.tr("电脑键盘"), () -> { if (!computer) { shortcuts = false; switchKeyboard(); } else if (shortcuts) { shortcuts = false; render(); changed.run(); } });
+        proShortTab = button(L10n.tr("快捷键"), () -> { if (!shortcuts) showShortcuts(); });
+        for (TextView t : new TextView[]{proImeTab, proCompTab, proShortTab}) {
+            t.setTextSize(12); t.setPadding(ui.dp(7), 0, ui.dp(7), 0);
+            proTabs.addView(t, new LayoutParams(-2, ui.dp(32)));
+        }
+        toolbar.addView(proTabs, new LayoutParams(-2, -1));
         LinearLayout pages=ui.row();pages.setGravity(Gravity.CENTER);toolbar.addView(pages,new LayoutParams(0,-1,1));
         quickScroll=new HorizontalScrollView(context);quickScroll.setHorizontalScrollBarEnabled(false);
         quickKeys=ui.row();quickScroll.addView(quickKeys);pages.addView(quickScroll,new LayoutParams(-1,-1));
@@ -200,6 +208,13 @@ final class RemoteKeyboard extends LinearLayout {
     private void render(){
         setBackgroundColor(dark()?0xFF202124:0xFFE8EAED);
         switchButton.setText(computer?L10n.tr("系统键盘"):L10n.tr("电脑键盘"));switchButton.setTextColor(foreground());
+        int activeTab = shortcuts ? 2 : (computer ? 1 : 0);
+        TextView[] tabs = new TextView[]{proImeTab, proCompTab, proShortTab};
+        for (int i = 0; i < tabs.length; i++) {
+            boolean sel = i == activeTab;
+            tabs[i].setTextColor(sel ? (dark() ? 0xFFA8C7FA : 0xFF185ABC) : foreground());
+            tabs[i].setBackground(ui.background(sel ? (dark() ? 0xFF394457 : 0xFFD2E3FC) : Color.TRANSPARENT, 6));
+        }
         lettersButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);functionsButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);
         quickScroll.setVisibility(computer?GONE:VISIBLE);panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
         quickKeys.removeAllViews();for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){TextView key=button(item.title(),()->sendShortcut(item));key.setContentDescription(item.title()+", "+item.chord());quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));}

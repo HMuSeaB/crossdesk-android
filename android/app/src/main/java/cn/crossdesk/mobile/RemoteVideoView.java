@@ -283,6 +283,14 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         captureOnMove = active;
         refreshCursorVisibility();
     }
+    boolean toggleFillScreen() {
+        boolean next = !viewport.isFillScreen();
+        viewport.setFillScreen(next);
+        viewport.reset();
+        fit();
+        return next;
+    }
+    boolean isFillScreen() { return viewport.isFillScreen(); }
     void setRelative(boolean value) { releaseMouse(); relative=value; }
     void setFixedMousePointer(boolean value) {
         if (fixedMousePointer == value) return;

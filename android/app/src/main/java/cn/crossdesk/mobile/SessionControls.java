@@ -31,6 +31,8 @@ final class SessionControls extends FrameLayout {
         default void showDesktop() { }
         default void showAllWindows() { }
         default void unlockWithBiometric() { }
+        default boolean isFillScreen() { return false; }
+        default boolean toggleFillScreen() { return false; }
         default void togglePrivacy() { }
     }
     private final MobileUi ui;
@@ -73,6 +75,23 @@ final class SessionControls extends FrameLayout {
     private SessionFileList fileList;
     private RemoteFileList remoteList;
 
+    private void showGestureGuide() {
+        String guide = L10n.tr(
+            "• 单指轻触：鼠标左键点击\n"
+            + "• 单指滑动：触控模式下滚动或拖拽，指针模式下移动光标\n"
+            + "• 单指长按后拖动：左键拖拽选中/移动窗口\n"
+            + "• 双指轻触：鼠标右键点击\n"
+            + "• 双指上下滑动：平滑滚轮滚动（支持惯性）\n"
+            + "• 双指捏合：缩放远程画面\n"
+            + "• 放大后三指滑动：平移画面\n"
+            + "• 横屏左侧边缘向右滑：确认退出远程控制"
+        );
+        new android.app.AlertDialog.Builder(getContext())
+            .setTitle(L10n.tr("手势指南"))
+            .setMessage(guide)
+            .setPositiveButton(L10n.tr("知道了"), null)
+            .show();
+    }
     void closeFileBrowser() {
         if (proFileBrowser != null) proFileBrowser.dismiss();
         if (remoteList != null) closeMenu();
@@ -541,6 +560,37 @@ final class SessionControls extends FrameLayout {
                     if(index==9){privacyButton=control;privacyIcon=icon;privacyCaption=caption;}
                     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ui.dp(52),1);if(col>0)p.leftMargin=ui.dp(7);line.addView(control,p);
                 }body.addView(line);if((row+1)*menuColumns<controlCount)ui.gap(body,7);}
+            LinearLayout modeBar = ui.row();
+            modeBar.setBackground(ui.background(ui.dark ? ui.control : 0xFFF0F0F2, 10));
+            modeBar.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
+            TextView touchBtn = ui.action(L10n.tr("屏幕触控"), !relative ? Color.WHITE : ui.ink, () -> { if (relative) actions.mouse(); });
+            touchBtn.setTextSize(13); touchBtn.setMinHeight(ui.dp(34));
+            if (!relative) touchBtn.setBackground(ui.background(ui.blue, 8));
+            TextView cursorBtn = ui.action(L10n.tr("鼠标指针"), relative ? Color.WHITE : ui.ink, () -> { if (!relative) actions.mouse(); });
+            cursorBtn.setTextSize(13); cursorBtn.setMinHeight(ui.dp(34));
+            if (relative) cursorBtn.setBackground(ui.background(ui.blue, 8));
+            modeBar.addView(touchBtn, new LinearLayout.LayoutParams(0, ui.dp(34), 1));
+            modeBar.addView(cursorBtn, new LinearLayout.LayoutParams(0, ui.dp(34), 1));
+            ui.gap(body, 7);
+            body.addView(modeBar, ui.size(-1, -2));
+
+            ui.gap(body, 7);
+            LinearLayout quickRow = ui.row();
+            TextView fillBtn = ui.action(actions.isFillScreen() ? L10n.tr("适应屏幕") : L10n.tr("铺满全屏"), ui.ink, null);
+            fillBtn.setTextSize(12); fillBtn.setMinHeight(ui.dp(34));
+            fillBtn.setBackground(ui.background(ui.dark ? ui.control : 0xFFF0F0F2, 8));
+            fillBtn.setOnClickListener(v -> {
+                boolean fill = actions.toggleFillScreen();
+                fillBtn.setText(fill ? L10n.tr("适应屏幕") : L10n.tr("铺满全屏"));
+            });
+            quickRow.addView(fillBtn, new LinearLayout.LayoutParams(0, ui.dp(34), 1));
+            TextView guideBtn = ui.action(L10n.tr("手势指南"), ui.ink, () -> { closeMenu(); showGestureGuide(); });
+            guideBtn.setTextSize(12); guideBtn.setMinHeight(ui.dp(34));
+            guideBtn.setBackground(ui.background(ui.dark ? ui.control : 0xFFF0F0F2, 8));
+            LinearLayout.LayoutParams gLp = new LinearLayout.LayoutParams(0, ui.dp(34), 1); gLp.setMarginStart(ui.dp(6));
+            quickRow.addView(guideBtn, gLp);
+            body.addView(quickRow, ui.size(-1, -2));
+
             privacyFeedback=ui.text("",11,false);privacyFeedback.setTextColor(ui.secondary);privacyFeedback.setPadding(0,ui.dp(7),0,0);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(privacyFeedback);renderPrivacy();
             ui.gap(body,7);
             sendLabel=ui.text("",11,false);sendLabel.setTextColor(ui.secondary);sendLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(sendLabel);
