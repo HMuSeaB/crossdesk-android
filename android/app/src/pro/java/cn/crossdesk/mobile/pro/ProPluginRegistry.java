@@ -18,10 +18,21 @@ public final class ProPluginRegistry {
     public static final String BIOMETRIC_UNLOCK = "biometric_unlock";
 
     private static final String PREF_PREFIX = "pro_plugin_";
+    private static final String KEY_MOUSE_MIGRATED = "pro_mouse_migrated_v1";
     private final SharedPreferences preferences;
 
     public ProPluginRegistry(Context context) {
         this.preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        migrateMouseDefaults();
+    }
+
+    private void migrateMouseDefaults() {
+        if (preferences.getBoolean(KEY_MOUSE_MIGRATED, false)) return;
+        SharedPreferences.Editor editor = preferences.edit().putBoolean(KEY_MOUSE_MIGRATED, true);
+        if (preferences.getBoolean(PREF_PREFIX + CLASSIC_MOUSE, true)) {
+            editor.putBoolean(PREF_PREFIX + THUMB_MOUSE, false);
+        }
+        editor.apply();
     }
 
     public boolean isEnabled(String key) {
@@ -29,6 +40,12 @@ public final class ProPluginRegistry {
     }
 
     public void setEnabled(String key, boolean enabled) {
-        preferences.edit().putBoolean(PREF_PREFIX + key, enabled).apply();
+        SharedPreferences.Editor editor = preferences.edit().putBoolean(PREF_PREFIX + key, enabled);
+        if (enabled && CLASSIC_MOUSE.equals(key)) {
+            editor.putBoolean(PREF_PREFIX + THUMB_MOUSE, false);
+        } else if (enabled && THUMB_MOUSE.equals(key)) {
+            editor.putBoolean(PREF_PREFIX + CLASSIC_MOUSE, false);
+        }
+        editor.apply();
     }
 }
