@@ -2,6 +2,10 @@
 function add_mobile_direct_connection(source_dir)
     local lan_dir = path.join(source_dir, "core/lan")
     local common_dir = path.join(source_dir, "core/common")
+    local gui_dir = path.join(source_dir, "apps/desktop/src/gui")
+    add_includedirs(gui_dir)
+    add_files(path.join(gui_dir, "runtime/unlock_exchange.cpp"),
+        path.join(source_dir, "core/controller/src/mobile_windows_unlock.cpp"))
     add_includedirs(lan_dir, common_dir, path.join(source_dir, "deps/minirtc/src/api"))
     add_packages("asio", "websocketpp", "openssl3", "nlohmann_json")
     add_defines("ASIO_STANDALONE")

@@ -24,6 +24,8 @@ def run(cmd: list[str], cwd: Path, check: bool = True) -> subprocess.CompletedPr
 def map_upstream_path(rel_path: str) -> str | None:
     if rel_path == "PRIVACY.md":
         return "PRIVACY.md"
+    if rel_path == "scripts/generate_mobile_cursors.py":
+        return "scripts/generate_mobile_cursors.py"
     if rel_path == "apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json":
         return "android/licenses/ThirdPartyLicenses.json"
     if rel_path.startswith("apps/android/"):
@@ -60,6 +62,7 @@ def rewrite_content(local_rel: str, raw: bytes) -> bytes:
         ("libs/controller", "core/controller"),
         ("libs/wire", "core/wire"),
         ("apps/android/", "android/"),
+        ("rootProject.file('../../scripts/generate_mobile_cursors.py')", "rootProject.file('../scripts/generate_mobile_cursors.py')"),
     )
     for old, new in replacements:
         text = text.replace(old, new)

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 ANDROID = Path(__file__).resolve().parents[1]
-ROOT = ANDROID.parent
+ROOT = ANDROID.parents[1]
 headers = list((ANDROID / '.native/packages/n/nlohmann_json').glob('*/**/include/nlohmann/json.hpp'))
 if not headers:
     raise SystemExit('Build the Android app first to populate its pinned native dependencies.')

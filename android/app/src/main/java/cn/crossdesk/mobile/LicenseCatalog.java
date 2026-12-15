@@ -29,7 +29,7 @@ final class LicenseCatalog {
         }
         String documentTitle(Document document){
             if(document.title.equals("Source copyright and license notices"))return L10n.tr("版权与许可声明");
-            if(document.title.equals("android/licenses/OPEN_SOURCE_NOTICE.txt")||document.title.equals("apps/android/licenses/OPEN_SOURCE_NOTICE.txt"))return L10n.tr("开源软件权利说明");
+            if(document.title.equals("apps/android/licenses/OPEN_SOURCE_NOTICE.txt"))return L10n.tr("开源软件权利说明");
             if(id.equals("crossdesk")&&document.title.equals("LICENSE"))return L10n.tr("GNU GPL 第 3 版");
             return document.title;
         }

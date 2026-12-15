@@ -1,30 +1,30 @@
 package cn.crossdesk.mobile;
 
 import android.app.Activity;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 
-/** Applies the selected orientation policy for the whole remote session. */
 final class RemoteOrientation {
-    private final Activity activity;
-    private boolean autoLandscape;
+    static final String AUTO_ROTATE = "autoRotate";
 
-    RemoteOrientation(Activity activity) {
-        this.activity = activity;
+    static boolean enabled(SharedPreferences profile, SharedPreferences global) {
+        // Older versions only stored a global landscape lock, including for device profiles.
+        return profile.getBoolean(AUTO_ROTATE, !global.getBoolean("autoLandscape", false));
     }
 
-    void begin(boolean autoLandscape, boolean fullScreenPhone) {
-        this.autoLandscape = autoLandscape;
-        update(fullScreenPhone);
-    }
-
-    boolean autoLandscape() { return autoLandscape; }
-
-    void end() { autoLandscape = false; }
-
-    void update(boolean fullScreenPhone) {
-        int orientation = autoLandscape && fullScreenPhone
-            ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+    static void apply(Activity activity, boolean autoRotate, boolean fullScreenPhone) {
+        int orientation;
+        if (!fullScreenPhone) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
+        } else if (autoRotate) {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR;
+        } else if (activity.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            // Keep the current side. SENSOR_LANDSCAPE still flips the display by 180 degrees.
+            orientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED;
+        } else {
+            orientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+        }
         if (activity.getRequestedOrientation() != orientation) activity.setRequestedOrientation(orientation);
     }
 }

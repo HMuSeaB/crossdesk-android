@@ -12,7 +12,7 @@ import zipfile
 def verify_package_version(badging, version_name, version_code):
     package = next((line for line in badging.splitlines() if line.startswith('package: ')), '')
     attributes = dict(re.findall(r"(\w+)='([^']*)'", package))
-    expected = {'name': 'cn.crossdesk.mobile.pro', 'versionName': version_name, 'versionCode': str(version_code)}
+    expected = {'name': 'cn.crossdesk.mobile', 'versionName': version_name, 'versionCode': str(version_code)}
     for key, value in expected.items():
         if attributes.get(key) != value:
             raise ValueError(f'Unexpected APK {key}: expected {value!r}, got {attributes.get(key)!r}')
@@ -39,7 +39,7 @@ def verify(path):
         name, extra = struct.unpack('<HH', raw.read(4))
         if (library.header_offset + 30 + name + extra) % 16384:
             raise ValueError('APK native library entry is not 16 KB aligned')
-        if archive.read('assets/PRIVACY.md') != (Path(__file__).resolve().parents[2] / 'PRIVACY.md').read_bytes():
+        if archive.read('assets/PRIVACY.md') != (Path(__file__).resolve().parents[3] / 'PRIVACY.md').read_bytes():
             raise ValueError('Missing or outdated bundled privacy policy')
         source = json.loads(archive.read('assets/SourceMetadata.json'))
         if source['schemaVersion'] != 1 or len(source['revision']) != 40:

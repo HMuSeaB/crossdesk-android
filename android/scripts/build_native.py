@@ -9,7 +9,7 @@ import subprocess
 import re
 
 ANDROID = Path(__file__).resolve().parents[1]
-ROOT = ANDROID.parent
+ROOT = ANDROID.parents[1]
 SOURCE = ROOT / 'deps/minirtc'
 CACHE = ANDROID / '.native'
 XMAKE_MIN_VERSION = (3, 1, 1)

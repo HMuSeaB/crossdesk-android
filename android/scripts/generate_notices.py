@@ -7,7 +7,7 @@ import subprocess
 from urllib.parse import quote
 
 ANDROID = Path(__file__).resolve().parents[1]
-ROOT = ANDROID.parent
+ROOT = ANDROID.parents[1]
 COMPONENTS = {
     'asio', 'concurrentqueue', 'dav1d', 'glib', 'inih', 'nlohmann_json',
     'kcp', 'libdatachannel', 'libffi', 'libnice', 'libsrtp', 'libyuv',
@@ -22,7 +22,7 @@ def git(*args, cwd=ROOT):
 
 def write_pages(output, catalog, additional, revision, minirtc):
     """Small navigation catalog and separate, offline-selectable license documents."""
-    source = f'https://github.com/HMuSeaB/crossdesk-android/tree/{revision}'
+    source = f'https://github.com/kunkundi/crossdesk/tree/{revision}'
     mini_source = f'https://github.com/kunkundi/minirtc/tree/{minirtc}'
     components = []
     for entry in catalog['components']:
@@ -43,7 +43,8 @@ def write_pages(output, catalog, additional, revision, minirtc):
             component['buildSourceURL'] = f'{mini_source}/thirdparty/{recipe}'
         components.append(component)
     components += additional
-    # Ship the actual build instructions and recipes used by this local build.
+    # Ship the actual build instructions and recipes used by this local build. The Android
+    # directory may not exist at the public base commit of an unpublished checkout.
     bundled = [
         ('构建说明', ANDROID / 'README.md'),
         ('原生构建配方', ANDROID / 'native/xmake.lua'),
@@ -86,7 +87,7 @@ def write_pages(output, catalog, additional, revision, minirtc):
         'schemaVersion': 1, 'revision': revision, 'tag': tag,
         'isModified': dirty,
         'sourceURL': source,
-        'buildInstructionsURL': f'https://github.com/HMuSeaB/crossdesk-android/blob/{quote(revision, safe="")}/android/README.md',
+        'buildInstructionsURL': f'https://github.com/kunkundi/crossdesk/blob/{quote(revision, safe="")}/android/README.md',
         'buildDocuments': build_documents, 'miniRTCRevision': minirtc,
     }
     (output / 'SourceMetadata.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
@@ -96,17 +97,17 @@ def main():
     output = ANDROID / 'app/build/generated/notices'
     output.mkdir(parents=True, exist_ok=True)
     (output / 'PRIVACY.md').write_text((ROOT / 'PRIVACY.md').read_text(encoding='utf-8'), encoding='utf-8')
-    catalog = json.loads((ANDROID / 'licenses/ThirdPartyLicenses.json').read_text())
+    catalog = json.loads((ROOT / 'apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json').read_text())
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     minirtc = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT / 'deps/minirtc', text=True).strip()
     parts = [
-        'CrossDesk Pro Android — open-source notices\n',
+        'CrossDesk Android — open-source notices\n',
         'CrossDesk: GPL-3.0-only; MiniRTC: LGPL-3.0-only. Other components retain their own licenses.\n'
         'Open-source licenses govern use, modification and redistribution; their warranty limitations apply.\n'
         'You can rebuild/relink modified libraries and install an APK signed with your own key.\n',
         f'Application base revision: {revision}\nMiniRTC base revision: {minirtc}\n'
-        'This development build may contain local changes in CrossDesk Pro and the MiniRTC submodule.\n'
-        'Source: https://github.com/HMuSeaB/crossdesk-android (based on https://github.com/kunkundi/crossdesk)\n'
+        'This development build may contain local changes in CrossDesk and the MiniRTC submodule.\n'
+        'Source: https://github.com/kunkundi/crossdesk\n'
         'Build: android/README.md; native source: deps/minirtc\n',
         (ROOT / 'LICENSE').read_text(),
     ]
