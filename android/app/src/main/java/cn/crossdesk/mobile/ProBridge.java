@@ -92,8 +92,8 @@ public final class ProBridge {
         return new MobileUi(context).action(label, color, click);
     }
 
-    public static View divider(Context context, LinearLayout parent) {
-        return new MobileUi(context).divider(parent);
+    public static void divider(Context context, LinearLayout parent) {
+        new MobileUi(context).divider(parent);
     }
 
     public static void addSettingToggle(Context context, LinearLayout section, String title, String subtitle,
@@ -124,7 +124,7 @@ public final class ProBridge {
     }
 
     public static String formatBitrate(double bytesPerSec) {
-        return RemoteNetworkStatistics.bitrate(bytesPerSec);
+        return RemoteNetworkStatistics.bitrate(bytesPerSec < 0 ? -1L : Math.round(bytesPerSec));
     }
 
     public static String formatLoss(double ratio) {

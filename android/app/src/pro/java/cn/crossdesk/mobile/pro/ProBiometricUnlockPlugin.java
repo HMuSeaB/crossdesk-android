@@ -172,7 +172,7 @@ public final class ProBiometricUnlockPlugin {
                 })
                 .setNegativeButton(ProBridge.tr("取消"), null);
 
-        if (hasPassword(remoteId)) {
+        if (hasPassword(activity, remoteId)) {
             builder.setNeutralButton(ProBridge.tr("清除密码"), (dialog, which) -> {
                 ProBridge.secretRemove(activity, scope(remoteId));
                 Toast.makeText(activity, ProBridge.tr("已清除保存的解锁密码"), Toast.LENGTH_SHORT).show();

@@ -99,7 +99,7 @@ final class SessionControls extends FrameLayout {
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
         this.keyboardInsetChanged = keyboardInsetChanged;
-        keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();if(proSideBar!=null)proSideBar.setState(waiting.getVisibility()==GONE,keyboard.isOpen(),menu!=null,pictureInPicture);});
+        keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();syncProSideBar();});
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
         // This container must remain transparent to remote touch outside its controls.
         waiting=ui.column();waiting.setMinimumWidth(ui.dp(200));waiting.setGravity(Gravity.CENTER);waiting.setPadding(ui.dp(20),ui.dp(20),ui.dp(20),ui.dp(20));waiting.setBackground(sessionStatusBackground());
@@ -157,6 +157,7 @@ final class SessionControls extends FrameLayout {
         });
         initProPlugins(context);
     }
+    private void syncProSideBar() { if (proSideBar != null) proSideBar.setState(waiting.getVisibility() == GONE, keyboard.isOpen(), menu != null, pictureInPicture); }
     private void initProPlugins(Context context) {
         proStatsHud = new cn.crossdesk.mobile.pro.ProStatsHudPlugin(context, this);
         proSideBar = new cn.crossdesk.mobile.pro.ProSideBarPlugin(context, this, new ProBridge.SessionHost() {
