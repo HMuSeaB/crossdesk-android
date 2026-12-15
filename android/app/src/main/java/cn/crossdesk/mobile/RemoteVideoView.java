@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.PixelCopy;
 import android.view.InputDevice;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;

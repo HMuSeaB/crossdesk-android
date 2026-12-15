@@ -263,18 +263,16 @@ public final class ProClassicMousePlugin extends LinearLayout {
     private void highlight(TextView key, int index, boolean pressed) {
         key.setPressed(pressed);
         if (index == 1) {
-            key.setTextColor(pressed ? MobileUi.BLUE : 0xCC4A5568);
+            key.setTextColor(pressed ? 0xFF2563EB : 0xCC4A5568);
             key.setBackgroundColor(pressed ? 0x263A8BFF : Color.TRANSPARENT);
             return;
         }
         key.setBackgroundColor(pressed ? 0xE67EB0FF : Color.TRANSPARENT);
     }
-    void cancelInput() {
-        wheelInertia.stop();
-        setDragActive(false);
+    public void cancelInput() {
+        resetTouches();
         input.releaseAll();
     }
-    public void cancelInput() { resetTouches(); }
 
     public void resetTouches() {
         generation++;
@@ -286,7 +284,7 @@ public final class ProClassicMousePlugin extends LinearLayout {
     private static final class MiniMouseOrb extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
-        MiniMouseOrb(MobileUi ui) {
+        MiniMouseOrb(Context context) {
             super(context);
             density = getResources().getDisplayMetrics().density;
             GradientDrawable bg = ProBridge.background(context, 0xE61A1A1E, 20);
@@ -312,7 +310,7 @@ public final class ProClassicMousePlugin extends LinearLayout {
         private final Path clip = new Path();
         private final float density;
         private float phase = 2;
-        WheelKey(MobileUi ui) {
+        WheelKey(Context context) {
             super(context); density = getResources().getDisplayMetrics().density;
             clip.addRoundRect(new RectF(0,0,12,24),2,2,Path.Direction.CW);
         }
