@@ -79,7 +79,7 @@ final class SessionControls extends FrameLayout {
     }
 
     void fileBrowserChanged(org.json.JSONObject event) {
-        if (proFileBrowser != null && proFileBrowser.isShowing()) { proFileBrowser.handleEvent(event); return; }
+        if (proFileBrowser != null && proFileBrowser.isShowing()) { proFileBrowser.onFileBrowserMessage(event); return; }
         if (remoteList != null) remoteList.receive(event);
     }
     private String menuPage="controls";
@@ -181,10 +181,10 @@ final class SessionControls extends FrameLayout {
             if (proFileBrowser == null) {
                 proFileBrowser = new cn.crossdesk.mobile.pro.ProFileBrowserPlugin(getContext(), new cn.crossdesk.mobile.pro.ProFileBrowserPlugin.Transport() {
                     @Override public void send(org.json.JSONObject request) { gameSession.browseFiles(request); }
-                    @Override public void saveReceivedFile() { if (files.size() > 0 && files.get(0).canSave()) actions.saveFile(files.get(0).file); }
+                    @Override public void saveReceivedFile() { if (gameSession != null && gameSession.files.size() > 0 && gameSession.files.get(0).canSave()) actions.saveFile(gameSession.files.get(0).file); }
                 });
             }
-            proFileBrowser.show("default");
+            proFileBrowser.show("default", null);
             return;
         }
         openMenu("files");

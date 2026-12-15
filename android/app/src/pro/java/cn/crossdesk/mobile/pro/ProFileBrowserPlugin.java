@@ -183,7 +183,7 @@ public final class ProFileBrowserPlugin {
         return dialog != null && dialog.isShowing();
     }
 
-    void onFileBrowserMessage(JSONObject msg) {
+    public void onFileBrowserMessage(JSONObject msg) {
         if (!isShowing()) return;
         String op = msg.optString("op", "");
         if ("notice".equals(op)) {

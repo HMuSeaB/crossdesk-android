@@ -2093,7 +2093,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if (!ProBridge.isPluginEnabled(this, cn.crossdesk.mobile.pro.ProPluginRegistry.BIOMETRIC_UNLOCK)) return;
         if (proBiometric == null) proBiometric = new cn.crossdesk.mobile.pro.ProBiometricUnlockPlugin();
         proBiometric.promptAndUnlock(this, connectedRemote, pwd -> {
-            if (session != null && pwd != null) session.text(pwd);
+            if (session != null && pwd != null) sendText(pwd);
         });
     }
     private void back() {

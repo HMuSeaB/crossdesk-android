@@ -410,13 +410,13 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         trackpadScroll = new TwoFingerScroll(scrollStepPx);
         // 轻点位移小于滚轮门槛，初值需与滚动、捏合一起在真机校准。
         twoFingerTap = new TwoFingerTap(10 * density);
+        mouseInput = new RemoteMouseInput(this::sendMouse);
         scrollInertia = new cn.crossdesk.mobile.pro.ProScrollInertiaPlugin(density, 16f, steps -> {
             if (acceptsHardwareMouse()) {
                 boolean useBar = virtualMouse != null && !Float.isNaN(virtualX);
                 mouseInput.wheelAt(useBar ? virtualX : x, useBar ? virtualY : y, 0, steps, session.wheelBackend());
             }
         }, null);
-        mouseInput = new RemoteMouseInput(this::sendMouse);
         mouseInput.relativeMotion = this::moveRelative;
         setBackgroundColor(Color.BLACK);
         video = new SurfaceView(context); video.getHolder().addCallback(this);

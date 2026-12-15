@@ -122,6 +122,8 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
         }
     }
 
+    public void cancelInput() { resetTouches(); }
+
     void resetTouches() {
         generation++;
         if (wheelInertia != null) wheelInertia.stop();
