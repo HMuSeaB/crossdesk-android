@@ -47,6 +47,14 @@ jobs:
           echo "target_tag=${TARGET_TAG}" >> "${GITHUB_OUTPUT}"
           if [ -z "${TARGET_TAG}" ] || [ "${TARGET_TAG}" = "${BASE_TAG}" ]; then
             echo "changed=false" >> "${GITHUB_OUTPUT}"
+          elif [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            TOUCHES_ANDROID="$(gh api "repos/kunkundi/crossdesk/compare/${BASE_TAG}...${TARGET_TAG}" --jq '[.files[].filename | select(startswith("apps/android/") or startswith("libs/") or startswith("deps/") or . == "PRIVACY.md" or . == "scripts/generate_mobile_cursors.py" or . == "apps/desktop/src/gui/runtime/cursor_image_decode.cpp")] | length')"
+            if [ "${TOUCHES_ANDROID}" -eq 0 ]; then
+              echo "No Android/Core files changed between ${BASE_TAG} and ${TARGET_TAG}; skipping PR."
+              echo "changed=false" >> "${GITHUB_OUTPUT}"
+            else
+              echo "changed=true" >> "${GITHUB_OUTPUT}"
+            fi
           else
             echo "changed=true" >> "${GITHUB_OUTPUT}"
           fi
@@ -157,7 +165,7 @@ jobs:
         run: |
           git submodule update --init --recursive
           set +e
-          (cd android && ./gradlew --no-daemon :app:compileDebugJavaWithJavac) > /tmp/compile_check.log 2>&1
+          (python3 scripts/verify_pro_hooks.py && cd android && ./gradlew --no-daemon :app:compileDebugJavaWithJavac) > /tmp/compile_check.log 2>&1
           RC=$?
           set -e
           if [ "${RC}" -eq 0 ]; then

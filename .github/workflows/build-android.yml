@@ -172,6 +172,9 @@ jobs:
               stream.write(f"ANDROID_VERSION_CODE={new_code}\n")
               stream.write(f"ANDROID_ARTIFACT_VERSION=v{ver_name}-b{new_code}-{date_part}\n")
 
+      - name: Verify Pro hooks
+        run: python3 scripts/verify_pro_hooks.py
+
       - name: Build APKs
         working-directory: android
         run: |

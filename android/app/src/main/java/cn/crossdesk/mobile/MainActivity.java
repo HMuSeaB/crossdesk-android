@@ -97,7 +97,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private final Runnable previewChanged=this::renderPreviews;
     private NativeSession session, signaling;
     private boolean fileBrowserOnlyMode;
-    private cn.crossdesk.mobile.pro.ProFileBrowserPlugin proDirectFileBrowser;
+    private cn.crossdesk.mobile.pro.ProDirectFileHelper proDirectFileHelper;
     private final android.net.ConnectivityManager.NetworkCallback signalingNetwork =
         new android.net.ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(android.net.Network network) {
@@ -881,6 +881,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public void mute(){muted=!muted;if(session!=null)session.control(2,muted?0:1);controls.setMuted(muted);}
             public void mouse(){boolean relative=!sessionDefaults.getBoolean("relativeMouse",true);sessionDefaults.edit().putBoolean("relativeMouse",relative).apply();video.setRelative(relative);controls.setRelative(relative);}
             public void virtualMouse(){controls.setVirtualMouseVisible(virtualMousePreference.toggle());}
+            public boolean isFillScreen(){return video!=null&&video.isFillScreen();}
+            public boolean toggleFillScreen(){return video!=null&&video.toggleFillScreen();}
             public boolean autoRotate() { return RemoteOrientation.enabled(sessionDefaults, preferences); }
             public void setAutoRotate(boolean enabled) {
                 RemoteOrientation.setEnabled(MainActivity.this, sessionDefaults, enabled);
@@ -981,7 +983,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
         if(session!=null){session.close();session=null;}
         if(!foreground)stopSignaling();
-        if (proDirectFileBrowser != null) { proDirectFileBrowser.dismiss(); proDirectFileBrowser = null; }
+        if (proDirectFileHelper != null) { proDirectFileHelper.dismiss(); proDirectFileHelper = null; }
         pendingPassword="";remoteClipboard="";hostPlatform="";displays=new JSONArray();ready=false;fileBrowserOnlyMode=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(closeWindow){finish();return;}
         if(themeChanged()&&!isFinishing()){
@@ -1658,14 +1660,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override public void fileBrowserChanged(JSONObject event) {
         if (!ready) return;
         if (controls != null) controls.fileBrowserChanged(event);
-        if (proDirectFileBrowser != null && proDirectFileBrowser.isShowing()) proDirectFileBrowser.onFileBrowserMessage(event);
+        if (proDirectFileHelper != null) proDirectFileHelper.onEvent(event);
     }
     @Override public void filesChanged(String feedback){
         if(!ready||session==null)return;
         if (controls != null) controls.filesChanged();
-        if (proDirectFileBrowser != null && proDirectFileBrowser.isShowing()) {
-            proDirectFileBrowser.show(connectedRemote, session.files.size() > 0 ? session.files.get(0).file : null);
-        }
+        if (proDirectFileHelper != null) proDirectFileHelper.onFilesChanged(connectedRemote, session.files.size() > 0 ? session.files.get(0).file : null);
         if(!feedback.isEmpty())toast(feedback);
     }
     @Override public void controlFeedback(String message){
@@ -1820,20 +1820,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override public void presence(JSONObject message){recentPresence.receive(message,android.os.SystemClock.elapsedRealtime());}
     @Override public void status(String value){if(session!=null&&status!=null)status.setText(value);}
     private void openDirectProFileBrowser() {
-        if (proDirectFileBrowser == null) {
-            proDirectFileBrowser = new cn.crossdesk.mobile.pro.ProFileBrowserPlugin(this, new cn.crossdesk.mobile.pro.ProFileBrowserPlugin.Transport() {
-                @Override public void send(JSONObject request) { if (ready && session != null) session.browseFiles(request); }
-                @Override public void saveReceivedFile() {
-                    if (session != null && session.files.size() > 0 && session.files.get(0).canSave()) {
-                        MainActivity.this.saveReceivedFile(session.files.get(0).file);
-                    }
-                }
-                @Override public void onClosed() {
-                    if (fileBrowserOnlyMode && session != null) end("");
-                }
+        if (proDirectFileHelper == null) {
+            proDirectFileHelper = new cn.crossdesk.mobile.pro.ProDirectFileHelper(this, new cn.crossdesk.mobile.pro.ProDirectFileHelper.Host() {
+                @Override public void sendBrowse(JSONObject req) { if (ready && session != null) session.browseFiles(req); }
+                @Override public void saveCurrentFile() { if (session != null && session.files.size() > 0 && session.files.get(0).canSave()) saveReceivedFile(session.files.get(0).file); }
+                @Override public void closeSession() { if (fileBrowserOnlyMode && session != null) end(""); }
             });
         }
-        proDirectFileBrowser.show(connectedRemote, (session != null && session.files.size() > 0) ? session.files.get(0).file : null);
+        proDirectFileHelper.show(connectedRemote, (session != null && session.files.size() > 0) ? session.files.get(0).file : null);
     }
     @Override public void connected(){
         // Transport readiness can be reported again after ICE changes its selected path.

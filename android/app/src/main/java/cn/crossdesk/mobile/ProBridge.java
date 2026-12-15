@@ -106,6 +106,11 @@ public final class ProBridge {
         return card;
     }
 
+    public static boolean isDark(Context context) { return new MobileUi(context).dark; }
+    public static int colorInk(Context context) { return new MobileUi(context).ink; }
+    public static int colorBlue(Context context) { return new MobileUi(context).blue; }
+    public static int colorControl(Context context) { return new MobileUi(context).control; }
+
     public static void divider(Context context, LinearLayout parent) {
         new MobileUi(context).divider(parent);
     }

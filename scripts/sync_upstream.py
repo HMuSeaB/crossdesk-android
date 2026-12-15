@@ -131,7 +131,7 @@ def ensure_upstream_refs(upstream_dir: Path, upstream_url: str, from_ref: str, t
         run(["git", "init", "--bare"], cwd=upstream_dir)
         run(["git", "remote", "add", "origin", upstream_url], cwd=upstream_dir)
     refspecs = [f"refs/tags/{r}:refs/tags/{r}" for r in need_refs]
-    run(["git", "fetch", "--depth=1", "--no-tags", "--filter=blob:none", "origin", *refspecs], cwd=upstream_dir)
+    run(["git", "fetch", "--depth=1", "--no-tags", "origin", *refspecs], cwd=upstream_dir)
 
 
 def normalize_lf(data: bytes) -> bytes:
