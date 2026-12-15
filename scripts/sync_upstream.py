@@ -64,6 +64,7 @@ def rewrite_content(local_rel: str, raw: bytes) -> bytes:
         ("apps/android/", "android/"),
         ("ROOT = ANDROID.parents[1]", "ROOT = ANDROID.parent"),
         ("ROOT / 'apps/ios/CrossDeskMobile/Resources/ThirdPartyLicenses.json'", "ANDROID / 'licenses/ThirdPartyLicenses.json'"),
+        ("'name': 'cn.crossdesk.mobile'", "'name': 'cn.crossdesk.mobile.pro'"),
         ("rootProject.file('../../scripts/generate_mobile_cursors.py')", "rootProject.file('../scripts/generate_mobile_cursors.py')"),
     )
     for old, new in replacements:
