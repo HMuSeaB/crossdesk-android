@@ -356,7 +356,7 @@ final class SessionControls extends FrameLayout {
             if (clp.width != w || clp.height != h) { clp.width = w; clp.height = h; proClassicMouse.setLayoutParams(clp); }
             if (getWidth() > 0 && getHeight() > 0) {
                 float margin = ui.dp(8);
-                float rightAvoid = (proSideBar != null && proSideBar.getVisibility() == VISIBLE) ? ui.dp(64) : margin;
+                float rightAvoid = (proSideBar != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SIDE_BAR)) ? ui.dp(64) : margin;
                 float maxX = Math.max(margin, getWidth() - w - rightAvoid);
                 float maxY = Math.max(margin, getHeight() - h - margin);
                 if (keyboard.isOpen() && keyboard.getHeight() > 0) {
@@ -971,7 +971,7 @@ final class SessionControls extends FrameLayout {
                         lastRawY = rawY;
                         moved = true;
                         float margin = ui.dp(8);
-                        float rightAvoid = (proSideBar != null && proSideBar.getVisibility() == VISIBLE) ? ui.dp(64) : margin;
+                        float rightAvoid = (proSideBar != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SIDE_BAR)) ? ui.dp(64) : margin;
                         float w = ui.dp(proClassicMouse.currentWidthDp());
                         float h = ui.dp(proClassicMouse.currentHeightDp());
                         float maxX = Math.max(margin, getWidth() - w - rightAvoid);
