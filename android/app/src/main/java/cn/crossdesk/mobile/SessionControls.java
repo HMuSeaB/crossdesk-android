@@ -347,17 +347,29 @@ final class SessionControls extends FrameLayout {
                 proClassicMouse = new cn.crossdesk.mobile.pro.ProClassicMousePlugin(getContext(), gameVideo.proThumbMouseSink());
                 proClassicMouse.onLayoutModeChanged = this::positionMouse;
                 addView(proClassicMouse, new LayoutParams(ui.dp(cn.crossdesk.mobile.pro.ProClassicMousePlugin.WIDTH_DP), ui.dp(cn.crossdesk.mobile.pro.ProClassicMousePlugin.HEIGHT_DP), Gravity.TOP | Gravity.LEFT));
-                drag(proClassicMouse.dragHandle, proClassicMouse, null);
-                drag(proClassicMouse.miniOrb, proClassicMouse, () -> proClassicMouse.setMode(cn.crossdesk.mobile.pro.ProClassicMousePlugin.MODE_EXPANDED));
+                attachProClassicDrag(proClassicMouse.dragHandle, true);
+                attachProClassicDrag(proClassicMouse.miniOrb, false);
             }
             int w = ui.dp(proClassicMouse.currentWidthDp());
             int h = ui.dp(proClassicMouse.currentHeightDp());
             LayoutParams clp = (LayoutParams) proClassicMouse.getLayoutParams();
             if (clp.width != w || clp.height != h) { clp.width = w; clp.height = h; proClassicMouse.setLayoutParams(clp); }
-            if (!proClassicPositioned && getWidth() > 0 && getHeight() > 0) {
-                proClassicPositioned = true;
-                proClassicMouse.setX(Math.max(ui.dp(12), getWidth() - w - ui.dp(68)));
-                proClassicMouse.setY(Math.max(ui.dp(12), getHeight() - h - ui.dp(18)));
+            if (getWidth() > 0 && getHeight() > 0) {
+                float margin = ui.dp(8);
+                float rightAvoid = (proSideBar != null && proSideBar.getVisibility() == VISIBLE) ? ui.dp(64) : margin;
+                float maxX = Math.max(margin, getWidth() - w - rightAvoid);
+                float maxY = Math.max(margin, getHeight() - h - margin);
+                if (keyboard.isOpen() && keyboard.getHeight() > 0) {
+                    maxY = Math.max(margin, Math.min(maxY, keyboard.getY() - h - ui.dp(6)));
+                }
+                if (!proClassicPositioned) {
+                    proClassicPositioned = true;
+                    proClassicMouse.setX(maxX);
+                    proClassicMouse.setY(maxY);
+                } else {
+                    proClassicMouse.setX(bound(proClassicMouse.getX(), margin, maxX));
+                    proClassicMouse.setY(bound(proClassicMouse.getY(), margin, maxY));
+                }
             }
             proClassicMouse.setVisibility(VISIBLE);
             mouseBar.setVisibility(GONE);
@@ -925,6 +937,66 @@ final class SessionControls extends FrameLayout {
                         if (target == orb) finishOrbTouch();
                         pointer = -1;
                         break;
+                }
+                return true;
+            }
+        });
+    }
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void attachProClassicDrag(View handle, boolean moveRemoteCursor) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            float lastRawX, lastRawY, startRawX, startRawY;
+            boolean moved;
+            int pointer = -1;
+
+            @Override public boolean onTouch(View v, MotionEvent event) {
+                if (proClassicMouse == null) return false;
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        pointer = event.getPointerId(0);
+                        startRawX = lastRawX = event.getRawX();
+                        startRawY = lastRawY = event.getRawY();
+                        moved = false;
+                        if (moveRemoteCursor) proClassicMouse.setDragActive(true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int idx = event.findPointerIndex(pointer);
+                        if (idx < 0) return true;
+                        float rawX = event.getRawX() + (event.getX(idx) - event.getX());
+                        float rawY = event.getRawY() + (event.getY(idx) - event.getY());
+                        if (!moved && Math.hypot(rawX - startRawX, rawY - startRawY) <= ui.dp(4)) return true;
+                        float stepDx = rawX - lastRawX;
+                        float stepDy = rawY - lastRawY;
+                        lastRawX = rawX;
+                        lastRawY = rawY;
+                        moved = true;
+                        float margin = ui.dp(8);
+                        float rightAvoid = (proSideBar != null && proSideBar.getVisibility() == VISIBLE) ? ui.dp(64) : margin;
+                        float w = ui.dp(proClassicMouse.currentWidthDp());
+                        float h = ui.dp(proClassicMouse.currentHeightDp());
+                        float maxX = Math.max(margin, getWidth() - w - rightAvoid);
+                        float maxY = Math.max(margin, getHeight() - h - margin);
+                        if (keyboard.isOpen() && keyboard.getHeight() > 0) {
+                            maxY = Math.max(margin, Math.min(maxY, keyboard.getY() - h - ui.dp(6)));
+                        }
+                        proClassicMouse.setX(bound(proClassicMouse.getX() + stepDx, margin, maxX));
+                        proClassicMouse.setY(bound(proClassicMouse.getY() + stepDy, margin, maxY));
+                        if (moveRemoteCursor && gameVideo != null) {
+                            gameVideo.proThumbMouseSink().drag(stepDx, stepDy);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_POINTER_UP:
+                        if (event.getActionMasked() == MotionEvent.ACTION_POINTER_UP
+                                && event.getPointerId(event.getActionIndex()) != pointer) return true;
+                        if (moveRemoteCursor) proClassicMouse.setDragActive(false);
+                        else if (!moved) proClassicMouse.setMode(cn.crossdesk.mobile.pro.ProClassicMousePlugin.MODE_EXPANDED);
+                        pointer = -1;
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        if (moveRemoteCursor) proClassicMouse.setDragActive(false);
+                        pointer = -1;
+                        return true;
                 }
                 return true;
             }

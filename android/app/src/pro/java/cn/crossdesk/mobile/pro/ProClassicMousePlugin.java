@@ -52,8 +52,8 @@ public final class ProClassicMousePlugin extends LinearLayout {
         expandedPanel.setMotionEventSplittingEnabled(true);
 
         FrameLayout mouseBody = new FrameLayout(context);
-        GradientDrawable bodyBg = ProBridge.background(context, 0xE8E4ECFA, 34);
-        bodyBg.setStroke(ProBridge.dp(context, 1.5f), 0xCC5A6578);
+        GradientDrawable bodyBg = ProBridge.background(context, 0xEB1A1A20, 30);
+        bodyBg.setStroke(ProBridge.dp(context, 1.2f), 0x45FFFFFF);
         mouseBody.setBackground(bodyBg);
         mouseBody.setClipToOutline(true);
         mouseBody.setElevation(ProBridge.dp(context, 6));
@@ -71,25 +71,25 @@ public final class ProClassicMousePlugin extends LinearLayout {
         mouseBody.addView(dragHandle, new FrameLayout.LayoutParams(ProBridge.dp(context, 104), ProBridge.dp(context, 68), Gravity.BOTTOM));
 
         View hLine = new View(context);
-        hLine.setBackgroundColor(0xCC5A6578);
+        hLine.setBackgroundColor(0x33FFFFFF);
         FrameLayout.LayoutParams hLp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.max(2, ProBridge.dp(context, 1.2f)), Gravity.TOP);
         hLp.topMargin = ProBridge.dp(context, 68);
         mouseBody.addView(hLine, hLp);
 
         View vLine = new View(context);
-        vLine.setBackgroundColor(0xCC5A6578);
+        vLine.setBackgroundColor(0x33FFFFFF);
         mouseBody.addView(vLine, new FrameLayout.LayoutParams(Math.max(2, ProBridge.dp(context, 1.2f)), ProBridge.dp(context, 68), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         LinearLayout wheelBox = new LinearLayout(context);
         wheelBox.setOrientation(VERTICAL);
         wheelBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        GradientDrawable wheelBg = ProBridge.background(context, 0xF5F4F7FC, 12);
-        wheelBg.setStroke(ProBridge.dp(context, 1.2f), 0xCC5A6578);
+        GradientDrawable wheelBg = ProBridge.background(context, 0xFF26262E, 12);
+        wheelBg.setStroke(ProBridge.dp(context, 1.0f), 0x45FFFFFF);
         wheelBox.setBackground(wheelBg);
         wheelBox.setClipToOutline(true);
 
         TextView upArrow = ProBridge.text(context, "▲", 8, true);
-        upArrow.setTextColor(0xCC4A5568);
+        upArrow.setTextColor(0xCCFFFFFF);
         upArrow.setGravity(Gravity.CENTER);
         upArrow.setClickable(true);
         upArrow.setOnClickListener(v -> {
@@ -102,7 +102,7 @@ public final class ProClassicMousePlugin extends LinearLayout {
         wheelBox.addView(keys[1], new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView downArrow = ProBridge.text(context, "▼", 8, true);
-        downArrow.setTextColor(0xCC4A5568);
+        downArrow.setTextColor(0xCCFFFFFF);
         downArrow.setGravity(Gravity.CENTER);
         downArrow.setClickable(true);
         downArrow.setOnClickListener(v -> {
@@ -116,10 +116,10 @@ public final class ProClassicMousePlugin extends LinearLayout {
         mouseBody.addView(wheelBox, wheelLp);
 
         TextView dragBadge = ProBridge.text(context, "=", 13, true);
-        dragBadge.setTextColor(0xCC4A5568);
+        dragBadge.setTextColor(0xCCFFFFFF);
         dragBadge.setGravity(Gravity.CENTER);
-        GradientDrawable badgeBg = ProBridge.background(context, 0xF5F4F7FC, 7);
-        badgeBg.setStroke(ProBridge.dp(context, 1.2f), 0xCC5A6578);
+        GradientDrawable badgeBg = ProBridge.background(context, 0xFF26262E, 7);
+        badgeBg.setStroke(ProBridge.dp(context, 1.0f), 0x45FFFFFF);
         dragBadge.setBackground(badgeBg);
         dragBadge.setClickable(false);
         dragBadge.setFocusable(false);
@@ -160,7 +160,7 @@ public final class ProClassicMousePlugin extends LinearLayout {
     }
 
     public void setDragActive(boolean active) {
-        dragHandle.setBackgroundColor(active ? 0xE685B8FF : Color.TRANSPARENT);
+        dragHandle.setBackgroundColor(active ? 0x403B82F6 : Color.TRANSPARENT);
     }
 
     public int mode() { return mode; }
@@ -264,11 +264,11 @@ public final class ProClassicMousePlugin extends LinearLayout {
     private void highlight(TextView key, int index, boolean pressed) {
         key.setPressed(pressed);
         if (index == 1) {
-            key.setTextColor(pressed ? 0xFF2563EB : 0xCC4A5568);
+            key.setTextColor(pressed ? 0xFF60A5FA : 0xCCFFFFFF);
             key.setBackgroundColor(pressed ? 0x263A8BFF : Color.TRANSPARENT);
             return;
         }
-        key.setBackgroundColor(pressed ? 0xE67EB0FF : Color.TRANSPARENT);
+        key.setBackgroundColor(pressed ? 0x553B82F6 : Color.TRANSPARENT);
     }
     public void cancelInput() {
         resetTouches();
