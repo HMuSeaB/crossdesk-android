@@ -1504,7 +1504,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink proThumbMouseSink() {
         return new cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink() {
             @Override public void scroll(int steps) { mouseInput.scroll(steps); }
-            @Override public void virtualButton(boolean left, boolean down) { mouseInput.virtualButton(left, down); }
+            @Override public void virtualButton(boolean left, boolean down) { mouseInput.virtualButton(left ? MotionEvent.BUTTON_PRIMARY : MotionEvent.BUTTON_SECONDARY, down); }
             @Override public void drag(float dx, float dy) { mouseInput.drag(dx / Math.max(1f, viewport.width()), dy / Math.max(1f, viewport.height())); }
             @Override public void releaseAll() { releaseMouse(); }
         };
