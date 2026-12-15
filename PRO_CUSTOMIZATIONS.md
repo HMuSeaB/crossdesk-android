@@ -49,10 +49,14 @@
 同步上游发生三方合并冲突时，重点核对以下文件即可快速恢复全部定制体验：
 
 1. **`MainActivity.java`**
-   - `settings()`：末尾调用 `ProSettingsPlugin.appendSettingsSection(...)` 挂载「Pro 扩展插件」设置分区。
+   - `settings()` & `proSettingsPage()`：仅保留一行「Pro 扩展插件 -> 扩展功能与手势（分类管理）」入口，点击进入 `ProSettingsPlugin.renderPage(...)` 独立 3-Tab 分类页面（界面与交互 / 鼠标与手势 / 文件与安全）。
    - `back()`：接入 `BACK_GESTURE` 横屏侧滑退出确认与 `dismissPanelOnBack()`。
    - `sessionScreen()` / `toggleFillScreen()` / `isFillScreen()`：提供画面「铺满全屏 / 适应屏幕」状态与回调。
    - `ensureSignaling()` / `ProBridge` 生命周期：初始化插件与统计桥接。
+   - **免开桌面直接浏览电脑文件**（`fileBrowserOnlyMode` + `proDirectFileBrowser`）：
+     - 首页连接卡片按钮「直接浏览电脑文件（免开桌面）」与最近设备长按菜单项「直接浏览电脑文件」触发 `promptFileBrowser(id)`；
+     - `connected()` 判断 `fileBrowserOnlyMode` 时跳过 `sessionScreen()`，直接调用 `openDirectProFileBrowser()` 弹出 `ProFileBrowserPlugin`；
+     - `fileBrowserChanged()` / `filesChanged()` 转发给 `proDirectFileBrowser`，关闭弹窗 `onClosed()` 自动 `end("")` 断开。
 
 2. **`SessionControls.java`**
    - 挂载 `proStatsHud`、`proSideBar`、`proClassicMouse`、`proThumbMouse`、`proFileBrowser`。
