@@ -55,6 +55,9 @@ public final class ProBridge {
     public static String tr(String key) {
         return L10n.tr(key);
     }
+    public static String format(String key, Object... args) {
+        return L10n.format(key, args);
+    }
 
     public static int dp(Context context, float value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);

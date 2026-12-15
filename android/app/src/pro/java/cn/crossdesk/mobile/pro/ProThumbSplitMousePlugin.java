@@ -103,7 +103,7 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
         wheelCapsule.addView(downArrow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ProBridge.dp(context, 20)));
 
         addView(wheelCapsule, new LayoutParams(ProBridge.dp(context, WHEEL_WIDTH_DP), ProBridge.dp(context, WHEEL_HEIGHT_DP)));
-        wheelInertia = new ScrollInertiaHelper(getResources().getDisplayMetrics().density, 10f,
+        wheelInertia = new ProScrollInertiaPlugin(getResources().getDisplayMetrics().density, 10f,
                 input::scroll, wheelKey::advance);
         setupWheelTouch(upArrow, downArrow);
         refreshVisuals();
@@ -238,7 +238,7 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
 
     private void refreshWheelBackground(boolean active) {
         GradientDrawable bg = ProBridge.background(context, active ? 0xD92E7ADB : 0x881E1E24, 13);
-        bg.setStroke(ProBridge.dp(context, editingLayout ? 2f : 1f), editingLayout ? MobileUi.BLUE : 0x66FFFFFF);
+        bg.setStroke(ProBridge.dp(context, editingLayout ? 2f : 1f), editingLayout ? 0xFF0A84FF : 0x66FFFFFF);
         wheelCapsule.setBackground(bg);
         wheelCapsule.setAlpha((editingLayout || active) ? 1f : IDLE_ALPHA);
     }
@@ -400,7 +400,7 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
         private int pointer = -1, startedGeneration;
         private float lastRawX, lastRawY, startTransX, startTransY;
 
-        MouseOrbButton(MobileUi ui, boolean isLeft) {
+        MouseOrbButton(android.content.Context context, boolean isLeft) {
             super(context);
             this.isLeft = isLeft;
             this.density = getResources().getDisplayMetrics().density;
@@ -484,7 +484,7 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
 
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth((editingLayout ? 2f : 1f) * density);
-            paint.setColor(editingLayout ? MobileUi.BLUE : (pressedState ? Color.WHITE : 0x66FFFFFF));
+            paint.setColor(editingLayout ? 0xFF0A84FF : (pressedState ? Color.WHITE : 0x66FFFFFF));
             canvas.drawCircle(cx, cy, radius, paint);
 
             float w = 15 * density;
@@ -502,7 +502,7 @@ public final class ProThumbSplitMousePlugin extends FrameLayout {
             bodyPath.addRoundRect(new RectF(left, top, right, bottom), corner, corner, android.graphics.Path.Direction.CW);
             canvas.clipPath(bodyPath);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(pressedState ? Color.WHITE : MobileUi.BLUE);
+            paint.setColor(pressedState ? Color.WHITE : 0xFF0A84FF);
             if (isLeft) {
                 canvas.drawRect(left, top, cx, splitY, paint);
             } else {

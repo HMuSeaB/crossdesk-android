@@ -144,7 +144,7 @@ public final class ProBiometricUnlockPlugin {
         TextView tip = new TextView(activity);
         tip.setText(ProBridge.tr("密码将通过本机 Android Keystore 加密保存，仅在指纹验证通过后发送给当前电脑用于解锁。"));
         tip.setTextSize(12);
-        tip.setTextColor(MobileUi.SECONDARY);
+        tip.setTextColor(0xFF8E8E93);
         box.addView(tip);
 
         EditText input = new EditText(activity);

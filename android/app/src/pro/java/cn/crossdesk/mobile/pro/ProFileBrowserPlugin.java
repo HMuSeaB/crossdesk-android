@@ -89,7 +89,7 @@ public final class ProFileBrowserPlugin {
         dismiss(false);
 
         LinearLayout root = makeColumn(context);
-        root.setBackground(ProBridge.background(context, MobileUi.SURFACE, 16));
+        root.setBackground(ProBridge.background(context, 0xFFFFFFFF, 16));
         root.setPadding(ProBridge.dp(context, 14), ProBridge.dp(context, 14), ProBridge.dp(context, 14), ProBridge.dp(context, 14));
 
         LinearLayout header = makeRow(context);
@@ -121,14 +121,14 @@ public final class ProFileBrowserPlugin {
 
         addGap(context, root, 8);
         pathView = ProBridge.text(context, ProBridge.tr("正在读取电脑目录…"), 12, false);
-        pathView.setTextColor(MobileUi.SECONDARY);
+        pathView.setTextColor(0xFF8E8E93);
         pathView.setSingleLine(true);
         pathView.setEllipsize(TextUtils.TruncateAt.START);
         root.addView(pathView, makeSize(context, -1, -2));
 
         addGap(context, root, 4);
         statusView = ProBridge.text(context, "", 12, false);
-        statusView.setTextColor(MobileUi.BLUE);
+        statusView.setTextColor(0xFF0A84FF);
         statusView.setVisibility(View.GONE);
         root.addView(statusView, makeSize(context, -1, -2));
 
@@ -145,7 +145,7 @@ public final class ProFileBrowserPlugin {
         saveButton = ProBridge.actionText(context, ProBridge.tr("保存收到的文件"), Color.WHITE, () -> {
             if (readyToSave != null) transport.saveReceivedFile();
         });
-        saveButton.setBackground(ProBridge.background(context, MobileUi.BLUE, 10));
+        saveButton.setBackground(ProBridge.background(context, 0xFF0A84FF, 10));
         saveButton.setMinHeight(ProBridge.dp(context, 40));
         saveButton.setTextSize(14);
         addGap(context, root, 8);
@@ -169,7 +169,7 @@ public final class ProFileBrowserPlugin {
         dismiss(false);
     }
 
-    private public void dismiss(boolean notify) {
+    private void dismiss(boolean notify) {
         cancelTimeout();
         AlertDialog current = dialog;
         dialog = null;
@@ -189,7 +189,7 @@ public final class ProFileBrowserPlugin {
         if ("notice".equals(op)) {
             boolean ok = msg.optBoolean("ok", false);
             String err = msg.optString("error", "");
-            if (!ok && !err.isEmpty()) showStatus(L10n.format("传输失败：{0}", err), MobileUi.RED);
+            if (!ok && !err.isEmpty()) showStatus(ProBridge.format("传输失败：{0}", err), 0xFFFF3B30);
             return;
         }
         if (!"reply".equals(op)) return;
@@ -197,9 +197,9 @@ public final class ProFileBrowserPlugin {
         if (id == activeCopyRequestId) {
             cancelTimeout();
             if (!msg.optBoolean("ok", false)) {
-                showStatus(L10n.format("下载请求失败：{0}", msg.optString("error", "unknown")), MobileUi.RED);
+                showStatus(ProBridge.format("下载请求失败：{0}", msg.optString("error", "unknown")), 0xFFFF3B30);
             } else {
-                showStatus(ProBridge.tr("电脑已开始发送文件，请稍候…"), MobileUi.BLUE);
+                showStatus(ProBridge.tr("电脑已开始发送文件，请稍候…"), 0xFF0A84FF);
             }
             return;
         }
@@ -207,7 +207,7 @@ public final class ProFileBrowserPlugin {
         cancelTimeout();
         if (!msg.optBoolean("ok", false)) {
             String err = msg.optString("error", "unavailable");
-            showStatus(L10n.format("无法打开目录：{0}", err), MobileUi.RED);
+            showStatus(ProBridge.format("无法打开目录：{0}", err), 0xFFFF3B30);
             return;
         }
         int offset = msg.optInt("offset", 0);
@@ -255,8 +255,8 @@ public final class ProFileBrowserPlugin {
             renderSaveButton();
         }
         if (!isShowing() || statusText == null || statusText.isEmpty()) return;
-        int color = received != null ? MobileUi.GREEN
-                : (statusText.contains("失败") ? MobileUi.RED : MobileUi.BLUE);
+        int color = received != null ? 0xFF34C759
+                : (statusText.contains("失败") ? 0xFFFF3B30 : 0xFF0A84FF);
         showStatus(statusText, color);
     }
 
@@ -276,11 +276,11 @@ public final class ProFileBrowserPlugin {
     }
 
     private void addQuickChip(String label, String path, boolean accent, Runnable onLongPress) {
-        TextView chip = ProBridge.actionText(context, label, accent ? Color.WHITE : MobileUi.INK, () -> requestList(path, ""));
+        TextView chip = ProBridge.actionText(context, label, accent ? Color.WHITE : 0xFF1C1C1E, () -> requestList(path, ""));
         chip.setTextSize(12);
         chip.setMinHeight(ProBridge.dp(context, 28));
         chip.setPadding(ProBridge.dp(context, 10), 0, ProBridge.dp(context, 10), 0);
-        chip.setBackground(ProBridge.background(context, accent ? 0xFF284D88 : MobileUi.SURFACE_ELEVATED, 14));
+        chip.setBackground(ProBridge.background(context, accent ? 0xFF284D88 : 0xFFF2F2F7, 14));
         if (onLongPress != null) {
             chip.setOnLongClickListener(v -> { onLongPress.run(); return true; });
         }
@@ -327,7 +327,7 @@ public final class ProFileBrowserPlugin {
         bookmarkButton.setEnabled(canBookmark);
         bookmarkButton.setAlpha(canBookmark ? 1f : 0.45f);
         bookmarkButton.setText(marked ? "★" : "☆");
-        bookmarkButton.setTextColor(marked ? 0xFFFFD60A : MobileUi.INK);
+        bookmarkButton.setTextColor(marked ? 0xFFFFD60A : 0xFF1C1C1E);
     }
 
     private int indexOfBookmark(String path) {
@@ -366,7 +366,7 @@ public final class ProFileBrowserPlugin {
         int id = nextRequestId++;
         activeListRequestId = id;
         if (cursor.isEmpty()) {
-            showStatus(ProBridge.tr("正在加载目录…"), MobileUi.BLUE);
+            showStatus(ProBridge.tr("正在加载目录…"), 0xFF0A84FF);
         }
         try {
             JSONObject req = new JSONObject()
@@ -385,7 +385,7 @@ public final class ProFileBrowserPlugin {
     private void requestDownload(Entry entry) {
         int id = nextRequestId++;
         activeCopyRequestId = id;
-        showStatus(L10n.format("正在向电脑请求：{0}", entry.name), MobileUi.BLUE);
+        showStatus(ProBridge.format("正在向电脑请求：{0}", entry.name), 0xFF0A84FF);
         try {
             JSONObject req = new JSONObject()
                     .put("type", "file_browser")
@@ -404,7 +404,7 @@ public final class ProFileBrowserPlugin {
         timeoutRunnable = () -> {
             if (!isShowing()) return;
             if ((isList && activeListRequestId == requestId) || (!isList && activeCopyRequestId == requestId)) {
-                showStatus(ProBridge.tr("电脑未响应远程文件浏览（请确认桌面端为 v1.7.8 或以上）"), MobileUi.RED);
+                showStatus(ProBridge.tr("电脑未响应远程文件浏览（请确认桌面端为 v1.7.8 或以上）"), 0xFFFF3B30);
             }
         };
         handler.postDelayed(timeoutRunnable, 8000);
@@ -421,7 +421,7 @@ public final class ProFileBrowserPlugin {
         listContainer.removeAllViews();
         if (entries.isEmpty()) {
             TextView empty = ProBridge.text(context, ProBridge.tr("当前目录为空"), 13, false);
-            empty.setTextColor(MobileUi.SECONDARY);
+            empty.setTextColor(0xFF8E8E93);
             empty.setPadding(0, ProBridge.dp(context, 24), 0, ProBridge.dp(context, 24));
             empty.setGravity(Gravity.CENTER);
             listContainer.addView(empty, makeSize(context, -1, -2));
@@ -448,7 +448,7 @@ public final class ProFileBrowserPlugin {
 
             if (!entry.directory) {
                 TextView sizeView = ProBridge.text(context, formatSize(entry.size), 12, false);
-                sizeView.setTextColor(MobileUi.SECONDARY);
+                sizeView.setTextColor(0xFF8E8E93);
                 sizeView.setPadding(ProBridge.dp(context, 8), 0, 0, 0);
                 row.addView(sizeView, makeSize(context, -2, -2));
             }
@@ -463,7 +463,7 @@ public final class ProFileBrowserPlugin {
             saveButton.setVisibility(View.GONE);
         } else {
             saveButton.setVisibility(View.VISIBLE);
-            saveButton.setText(L10n.format("保存收到的文件：{0}", readyToSave.getName()));
+            saveButton.setText(ProBridge.format("保存收到的文件：{0}", readyToSave.getName()));
         }
     }
 
@@ -475,17 +475,17 @@ public final class ProFileBrowserPlugin {
     }
 
     private void hideStatusIfLoading() {
-        if (statusView != null && statusView.getCurrentTextColor() == MobileUi.BLUE) {
+        if (statusView != null && statusView.getCurrentTextColor() == 0xFF0A84FF) {
             statusView.setVisibility(View.GONE);
         }
     }
 
     private TextView chipButton(String label, Runnable click) {
-        TextView btn = ProBridge.actionText(context, label, MobileUi.INK, click);
+        TextView btn = ProBridge.actionText(context, label, 0xFF1C1C1E, click);
         btn.setTextSize(12);
         btn.setMinHeight(ProBridge.dp(context, 32));
         btn.setPadding(ProBridge.dp(context, 10), 0, ProBridge.dp(context, 10), 0);
-        btn.setBackground(ProBridge.background(context, MobileUi.SURFACE_ELEVATED, 8));
+        btn.setBackground(ProBridge.background(context, 0xFFF2F2F7, 8));
         return btn;
     }
 
