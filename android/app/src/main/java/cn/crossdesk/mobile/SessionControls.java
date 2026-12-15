@@ -328,8 +328,9 @@ final class SessionControls extends FrameLayout {
         if(mouseBar==null)return;
         boolean visible = gameSession != null && !gameSession.isViewOnly() &&
                 VirtualMousePreference.shown(mouseVisible, gameActive, pictureInPicture, waiting.getVisibility() != GONE);
-        boolean useThumb = visible && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.THUMB_MOUSE);
+        boolean useThumb = visible && relative && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.THUMB_MOUSE);
         if (useThumb) {
+            if (proClassicMouse != null) proClassicMouse.setVisibility(GONE);
             if (proThumbMouse == null) {
                 proThumbMouse = new cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin(getContext(), gameVideo.proThumbMouseSink(), json -> {});
                 addView(proThumbMouse, new LayoutParams(-1, -1));
@@ -341,7 +342,7 @@ final class SessionControls extends FrameLayout {
             return;
         }
         if (proThumbMouse != null) proThumbMouse.setVisibility(GONE);
-        boolean useClassic = visible && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.CLASSIC_MOUSE);
+        boolean useClassic = visible && !relative && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.CLASSIC_MOUSE);
         if (useClassic) {
             if (proClassicMouse == null) {
                 proClassicMouse = new cn.crossdesk.mobile.pro.ProClassicMousePlugin(getContext(), gameVideo.proThumbMouseSink());
@@ -957,7 +958,12 @@ final class SessionControls extends FrameLayout {
                         startRawX = lastRawX = event.getRawX();
                         startRawY = lastRawY = event.getRawY();
                         moved = false;
-                        if (moveRemoteCursor) proClassicMouse.setDragActive(true);
+                        if (moveRemoteCursor) {
+                            proClassicMouse.setDragActive(true);
+                            if (gameVideo != null) {
+                                gameVideo.moveCursorAtViewCoords(proClassicMouse.getX() - ui.dp(8), proClassicMouse.getY() - ui.dp(8));
+                            }
+                        }
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         int idx = event.findPointerIndex(pointer);
@@ -979,10 +985,15 @@ final class SessionControls extends FrameLayout {
                         if (keyboard.isOpen() && keyboard.getHeight() > 0) {
                             maxY = Math.max(margin, Math.min(maxY, keyboard.getY() - h - ui.dp(6)));
                         }
-                        proClassicMouse.setX(bound(proClassicMouse.getX() + stepDx, margin, maxX));
-                        proClassicMouse.setY(bound(proClassicMouse.getY() + stepDy, margin, maxY));
+                        float desiredX = proClassicMouse.getX() + stepDx;
+                        float desiredY = proClassicMouse.getY() + stepDy;
+                        float clampedX = bound(desiredX, margin, maxX);
+                        float clampedY = bound(desiredY, margin, maxY);
+                        proClassicMouse.setX(clampedX);
+                        proClassicMouse.setY(clampedY);
                         if (moveRemoteCursor && gameVideo != null) {
-                            gameVideo.proThumbMouseSink().drag(stepDx, stepDy);
+                            gameVideo.moveVirtualMouse(clampedX - ui.dp(8), clampedY - ui.dp(8),
+                                    stepDx, stepDy, desiredX - clampedX, desiredY - clampedY);
                         }
                         return true;
                     case MotionEvent.ACTION_UP:

@@ -5,7 +5,7 @@ final class RemoteViewport {
     private static final float MAXIMUM_SCALE = 10;
     private static final float MINIMUM_VISIBLE_HEIGHT_FRACTION = .2f;
     private int baseWidth, baseHeight, baseLeft, baseTop, containerWidth, containerHeight;
-    private boolean edgePanned;
+    private boolean edgePanned, mouseEdgePanned;
     private boolean fixedPicture;
     private int keyboardInset;
     private float keyboardMargin, keyboardMouseOffset;
@@ -192,6 +192,46 @@ final class RemoteViewport {
         return clamp(delta, Math.min(0, surfaceSize - (start + size)), Math.max(0, -start));
     }
 
+    boolean panForVirtualMouse(float tipX, float tipY, float stepDx, float stepDy,
+                                 float overflowX, float overflowY, float edgeInset) {
+        if (baseWidth == 0 || baseHeight == 0 || containerWidth <= 0 || containerHeight <= 0) return false;
+        int visibleHeight = Math.max(0, containerHeight - keyboardInset);
+        if (visibleHeight == 0) return false;
+
+        float panX = 0, panY = 0;
+        if (overflowX != 0) {
+            panX = -overflowX;
+        } else if ((isZoomed() || mouseEdgePanned) &&
+                ((stepDx > 0 && tipX >= containerWidth - edgeInset) || (stepDx < 0 && tipX <= edgeInset))) {
+            panX = -stepDx;
+        } else if (!isZoomed() && mouseEdgePanned && offsetX != 0) {
+            if ((offsetX < 0 && stepDx < 0 && tipX < containerWidth * 0.4f)
+                    || (offsetX > 0 && stepDx > 0 && tipX > containerWidth * 0.6f)) {
+                float restore = -stepDx;
+                panX = offsetX < 0 ? Math.min(restore, -offsetX) : Math.max(restore, -offsetX);
+            }
+        }
+
+        if (overflowY != 0) {
+            panY = -overflowY;
+        } else if ((isZoomed() || keyboardInset > 0 || mouseEdgePanned) &&
+                ((stepDy > 0 && tipY >= visibleHeight - edgeInset) || (stepDy < 0 && tipY <= edgeInset))) {
+            panY = -stepDy;
+        } else if (!isZoomed() && keyboardInset == 0 && mouseEdgePanned && offsetY != 0) {
+            if ((offsetY < 0 && stepDy < 0 && tipY < visibleHeight * 0.4f)
+                    || (offsetY > 0 && stepDy > 0 && tipY > visibleHeight * 0.6f)) {
+                float restore = -stepDy;
+                panY = offsetY < 0 ? Math.min(restore, -offsetY) : Math.max(restore, -offsetY);
+            }
+        }
+
+        if (panX == 0 && panY == 0) return false;
+        edgePanned = true;
+        mouseEdgePanned = true;
+        panBy(panX, panY);
+        return true;
+    }
+
     void finishGesture() {
         if (scale > 1 && !isZoomed()) resetTransform();
         if (!Float.isNaN(pinchLift)) {
@@ -207,7 +247,7 @@ final class RemoteViewport {
 
     private void resetPan() {
         offsetX = offsetY = 0;
-        edgePanned = freelyPanned = false;
+        edgePanned = mouseEdgePanned = freelyPanned = false;
         clearMouseBarAdjustment();
     }
     void reset() {

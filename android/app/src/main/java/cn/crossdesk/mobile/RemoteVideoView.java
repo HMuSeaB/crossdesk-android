@@ -1452,6 +1452,24 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         }
         applyViewport();
     }
+    void moveCursorAtViewCoords(float px, float py) {
+        if (viewOnly || viewport.width() <= 0 || viewport.height() <= 0) return;
+        setHardwarePointerDevice(NO_MOUSE);
+        mouseInput.move(viewport.normalizedX(px), viewport.normalizedY(py));
+        cursor.invalidate();
+    }
+
+    void moveVirtualMouse(float tipX, float tipY, float stepDx, float stepDy, float overflowX, float overflowY) {
+        if (viewOnly || pictureInPicture || viewport.width() <= 0 || viewport.height() <= 0) return;
+        setHardwarePointerDevice(NO_MOUSE);
+        if (viewport.panForVirtualMouse(tipX, tipY, stepDx, stepDy, overflowX, overflowY,
+                24 * getResources().getDisplayMetrics().density)) {
+            applyViewport();
+        }
+        mouseInput.move(viewport.normalizedX(tipX), viewport.normalizedY(tipY));
+        cursor.invalidate();
+    }
+
     cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink proThumbMouseSink() {
         return new cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink() {
             @Override public void scroll(int steps) { mouseInput.scroll(steps); }
