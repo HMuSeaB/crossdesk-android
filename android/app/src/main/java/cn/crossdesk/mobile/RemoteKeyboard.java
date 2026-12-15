@@ -27,6 +27,7 @@ final class RemoteKeyboard extends LinearLayout {
     private final LinearLayout quickKeys;
     private final HorizontalScrollView quickScroll;
     private final TextView panelTitle;
+    private TextView proImeTab, proCompTab, proShortTab;
     private final RemoteShortcutPanel shortcutPanel;
     private String hostPlatform="unknown";
     private boolean shortcuts;
