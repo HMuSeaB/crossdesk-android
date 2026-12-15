@@ -28,6 +28,9 @@ final class SessionControls extends FrameLayout {
         void sendFile(); void saveFile(File file); void secureAttention();
         default void releasePhysicalKeys() { }
         default void toggleMicrophone() { }
+        default void showDesktop() { }
+        default void showAllWindows() { }
+        default void unlockWithBiometric() { }
         default void togglePrivacy() { }
     }
     private final MobileUi ui;
@@ -39,6 +42,10 @@ final class SessionControls extends FrameLayout {
     private final RemoteKeyboard keyboard;
     private final IntConsumer keyboardInsetChanged;
     private VirtualMouseBar mouseBar;
+    private cn.crossdesk.mobile.pro.ProStatsHudPlugin proStatsHud;
+    private cn.crossdesk.mobile.pro.ProSideBarPlugin proSideBar;
+    private cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin proThumbMouse;
+    private cn.crossdesk.mobile.pro.ProFileBrowserPlugin proFileBrowser;
     private boolean mouseVisible = true, pictureInPicture;
     private ScrollView menuScroll;
     private int menuColumns=3;
@@ -67,10 +74,12 @@ final class SessionControls extends FrameLayout {
     private RemoteFileList remoteList;
 
     void closeFileBrowser() {
+        if (proFileBrowser != null) proFileBrowser.dismiss();
         if (remoteList != null) closeMenu();
     }
 
     void fileBrowserChanged(org.json.JSONObject event) {
+        if (proFileBrowser != null && proFileBrowser.isShowing()) { proFileBrowser.handleEvent(event); return; }
         if (remoteList != null) remoteList.receive(event);
     }
     private String menuPage="controls";
@@ -90,7 +99,7 @@ final class SessionControls extends FrameLayout {
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
         this.keyboardInsetChanged = keyboardInsetChanged;
-        keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();});
+        keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();if(proSideBar!=null)proSideBar.setState(waiting.getVisibility()==GONE,keyboard.isOpen(),menu!=null,pictureInPicture);});
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
         // This container must remain transparent to remote touch outside its controls.
         waiting=ui.column();waiting.setMinimumWidth(ui.dp(200));waiting.setGravity(Gravity.CENTER);waiting.setPadding(ui.dp(20),ui.dp(20),ui.dp(20),ui.dp(20));waiting.setBackground(sessionStatusBackground());
@@ -146,6 +155,39 @@ final class SessionControls extends FrameLayout {
             }
             return false;
         });
+        initProPlugins(context);
+    }
+    private void initProPlugins(Context context) {
+        proStatsHud = new cn.crossdesk.mobile.pro.ProStatsHudPlugin(context, this);
+        proSideBar = new cn.crossdesk.mobile.pro.ProSideBarPlugin(context, this, new ProBridge.SessionHost() {
+            @Override public void openControlsMenu() { if (menu == null) openMenu("controls"); else closeMenu(); }
+            @Override public void toggleKeyboard() { SessionControls.this.toggleKeyboard(); }
+            @Override public void toggleVirtualMouse() { SessionControls.this.toggleMouse(); }
+            @Override public void toggleThumbMouseEdit() { if (proThumbMouse != null) proThumbMouse.setEditingLayout(!proThumbMouse.isEditingLayout()); }
+            @Override public void toggleMicrophone() { actions.toggleMicrophone(); }
+            @Override public void openFiles() { openProOrUpstreamFiles(); }
+            @Override public void showDesktop() { actions.showDesktop(); }
+            @Override public void showAllWindows() { actions.showAllWindows(); }
+            @Override public void triggerUnlock() { actions.unlockWithBiometric(); }
+            @Override public void disconnect() { closeMenu(); closeKeyboard(); actions.disconnect(); }
+            @Override public boolean isMicrophoneSharing() { return gameSession != null && gameSession.microphoneSharing; }
+            @Override public boolean isMicrophonePending() { return gameSession != null && gameSession.microphonePending(); }
+            @Override public boolean isViewOnly() { return gameSession != null && gameSession.isViewOnly(); }
+            @Override public void scrollWheel(int steps) { if (gameVideo != null) gameVideo.mouseInput.scroll(steps); }
+        });
+    }
+    private void openProOrUpstreamFiles() {
+        if (gameSession != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.LEGACY_FILE_BROWSER)) {
+            if (proFileBrowser == null) {
+                proFileBrowser = new cn.crossdesk.mobile.pro.ProFileBrowserPlugin(getContext(), new cn.crossdesk.mobile.pro.ProFileBrowserPlugin.Transport() {
+                    @Override public void send(org.json.JSONObject request) { gameSession.browseFiles(request); }
+                    @Override public void saveReceivedFile() { if (files.size() > 0 && files.get(0).canSave()) actions.saveFile(files.get(0).file); }
+                });
+            }
+            proFileBrowser.show("default");
+            return;
+        }
+        openMenu("files");
     }
     void setRelative(boolean value){relative=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
     void setHostPlatform(String platform){
@@ -243,11 +285,11 @@ final class SessionControls extends FrameLayout {
         drag(bar.dragHandle,bar,null);
         bar.setVisibility(GONE);
     }
-    void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput(); if(gameActive)gamePad.release();}
+    void cancelMouseInput(){if(gameVideo!=null)gameVideo.releaseMouse();if(mouseBar!=null)mouseBar.cancelInput();if(proThumbMouse!=null)proThumbMouse.cancelInput();if(gameActive)gamePad.release();}
     void setPictureInPicture(boolean value){
         pictureInPicture=value;
         if(value){cancelMouseInput();closeMenu();closeKeyboard();}
-        setVisibility(value?GONE:VISIBLE);positionMouse();updateOrbIdleTimer();
+        setVisibility(value?GONE:VISIBLE);positionMouse();if(proStatsHud!=null)proStatsHud.setPictureInPicture(value);if(proSideBar!=null)proSideBar.setState(waiting.getVisibility()==GONE,keyboard.isOpen(),menu!=null,value);updateOrbIdleTimer();
     }
     private void toggleMouse(){cancelMouseInput();closeMenu();actions.virtualMouse();}
     /** The preference is owned by the activity so the settings page shares it. */
@@ -256,6 +298,19 @@ final class SessionControls extends FrameLayout {
         if(mouseBar==null)return;
         boolean visible = gameSession != null && !gameSession.isViewOnly() &&
                 VirtualMousePreference.shown(mouseVisible, gameActive, pictureInPicture, waiting.getVisibility() != GONE);
+        boolean useThumb = visible && menu == null && gameVideo != null && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.THUMB_MOUSE);
+        if (useThumb) {
+            if (proThumbMouse == null) {
+                proThumbMouse = new cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin(getContext(), gameVideo.proThumbMouseSink(), json -> {});
+                addView(proThumbMouse, new LayoutParams(-1, -1));
+            }
+            proThumbMouse.setVisibility(VISIBLE);
+            proThumbMouse.updateBounds(getWidth(), getHeight(), keyboard.isOpen() ? keyboard.getHeight() : 0, 0, ui.dp(56));
+            mouseBar.setVisibility(GONE);
+            gameVideo.positionMouseBar(null, 0, 0);
+            return;
+        }
+        if (proThumbMouse != null) proThumbMouse.setVisibility(GONE);
         if (!visible) {
             if (mouseBar.getVisibility() == VISIBLE) cancelMouseInput();
             mouseBar.setVisibility(GONE);
@@ -268,22 +323,24 @@ final class SessionControls extends FrameLayout {
         // Keep the pointer and viewport geometry while the panel temporarily hides the bar.
         mouseBar.setVisibility(menu == null ? VISIBLE : INVISIBLE);
     }
-    void refreshMicrophone() { if (menu != null && menuPage.equals("controls")) openMenu("controls"); }
+    void refreshMicrophone() { if (proSideBar != null) proSideBar.refreshMicState(); if (menu != null && menuPage.equals("controls")) openMenu("controls"); }
     void setMuted(boolean value){muted=value;if(menu!=null&&menuPage.equals("controls"))openMenu("controls");}
     boolean acceptsTouchpadScroll() { return menu == null && waiting.getVisibility() == GONE; }
     boolean acceptsRemappedMouseButton() {
         return acceptsTouchpadScroll() && !keyboard.isOpen() && (!gameActive || gameVideo.gameMouseCaptured());
     }
     boolean menuOpen() { return menu != null; }
-    void dismissPanelOnBack() {
-        if (remoteList != null) openMenu("files");
-        else if (menuOpen()) closeMenu();
-        else if (gameActive && gameVideo.gameMouseCaptured()) gameVideo.releaseMouse();
-        else closeKeyboard();
+    boolean dismissPanelOnBack() {
+        if (proFileBrowser != null && proFileBrowser.isShowing()) { proFileBrowser.dismiss(); return true; }
+        if (remoteList != null) { openMenu("files"); return true; }
+        if (menuOpen()) { closeMenu(); return true; }
+        if (gameActive && gameVideo.gameMouseCaptured()) { gameVideo.releaseMouse(); return true; }
+        if (keyboard.isOpen()) { closeKeyboard(); return true; }
+        return false;
     }
-    void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);positionMouse();}
+    void videoSize(int width,int height){waiting.setVisibility(GONE);if(gameActive)gamePad.setVisibility(VISIBLE);if(proStatsHud!=null)proStatsHud.setSessionReady(true);if(proSideBar!=null)proSideBar.setState(true,keyboard.isOpen(),menu!=null,pictureInPicture);positionMouse();}
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder,network.host,network.captureMethod));}
-    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();}
+    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderNetwork();if(proStatsHud!=null)proStatsHud.updateSnapshot(ProBridge.toProStats(value));}
     void videoSettings(RemoteVideoSettings value){
         settings=value;
         if(gameVideo!=null)gameVideo.setStreamFrameRate(value.applied.frameRate);

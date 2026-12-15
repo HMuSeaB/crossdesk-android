@@ -81,6 +81,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final TwoFingerScroll scroll;
     private final TwoFingerGesture twoFingerGesture;
     private final TwoFingerTap twoFingerTap;
+    private final cn.crossdesk.mobile.pro.ProScrollInertiaPlugin scrollInertia;
+    private boolean scrollInertiaTracking;
     // 双指轻点抬起后要按落点补一次右键，位置在第二指按下时确定。
     private float rightClickX, rightClickY;
     private boolean dragging, mouseStrokeActive, multiFinger, relative, viewportPanActive;
@@ -341,6 +343,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (multiFinger) { viewport.finishGesture(); applyViewport(); }
         dragging = mouseStrokeActive = multiFinger = viewportPanActive = false;
         scroll.reset();
+        scrollInertiaTracking = false;
+        scrollInertia.stop();
         suppressPointerGesture = true;
     }
     private boolean suppressPointerGesture() {
@@ -406,6 +410,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         trackpadScroll = new TwoFingerScroll(scrollStepPx);
         // 轻点位移小于滚轮门槛，初值需与滚动、捏合一起在真机校准。
         twoFingerTap = new TwoFingerTap(10 * density);
+        scrollInertia = new cn.crossdesk.mobile.pro.ProScrollInertiaPlugin(density, 16f, steps -> {
+            if (acceptsHardwareMouse()) {
+                boolean useBar = virtualMouse != null && !Float.isNaN(virtualX);
+                mouseInput.wheelAt(useBar ? virtualX : x, useBar ? virtualY : y, 0, steps, session.wheelBackend());
+            }
+        }, null);
         mouseInput = new RemoteMouseInput(this::sendMouse);
         mouseInput.relativeMotion = this::moveRelative;
         setBackgroundColor(Color.BLACK);
@@ -1307,6 +1317,10 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         int count = event.getPointerCount() - (lifted >= 0 ? 1 : 0);
         // Do not turn the remaining finger into a click or carry wheel residue to a new pair.
         if (count < 2) {
+            if (scrollInertiaTracking && ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SCROLL_INERTIA)) {
+                scrollInertia.fling(1);
+            }
+            scrollInertiaTracking = false;
             scroll.reset();
             viewport.finishGesture();
             applyViewport();
@@ -1359,6 +1373,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (mode == TwoFingerGesture.Mode.SCROLL && session.isViewOnly()) mode = TwoFingerGesture.Mode.PAN;
         if (mode == TwoFingerGesture.Mode.SCROLL) {
             if (inside) {
+                if (!scrollInertiaTracking) {
+                    scrollInertia.begin(focusY, android.os.SystemClock.uptimeMillis());
+                    scrollInertiaTracking = true;
+                } else {
+                    scrollInertia.track(focusY, android.os.SystemClock.uptimeMillis());
+                }
                 scroll.add(-moveX, moveY);
                 int dx = scroll.takeHorizontal();
                 int dy = scroll.takeVertical();
@@ -1389,6 +1409,14 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             virtualY = viewport.normalizedY(tipY);
         }
         applyViewport();
+    }
+    cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink proThumbMouseSink() {
+        return new cn.crossdesk.mobile.pro.ProThumbSplitMousePlugin.MouseSink() {
+            @Override public void scroll(int steps) { mouseInput.scroll(steps); }
+            @Override public void virtualButton(boolean left, boolean down) { mouseInput.virtualButton(left, down); }
+            @Override public void drag(float dx, float dy) { mouseInput.drag(dx / Math.max(1f, viewport.width()), dy / Math.max(1f, viewport.height())); }
+            @Override public void releaseAll() { releaseMouse(); }
+        };
     }
     @Override public boolean performClick() { super.performClick(); return true; }
     void setStreamFrameRate(int fps) {

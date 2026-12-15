@@ -1,0 +1,30 @@
+package cn.crossdesk.mobile.pro;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** Central registry and persistent feature toggles for external Pro plugins. */
+public final class ProPluginRegistry {
+    public static final String STATS_HUD = "stats_hud";
+    public static final String SIDE_BAR = "side_bar";
+    public static final String BACK_GESTURE = "back_gesture";
+    public static final String SCROLL_INERTIA = "scroll_inertia";
+    public static final String THUMB_MOUSE = "thumb_mouse";
+    public static final String LEGACY_FILE_BROWSER = "legacy_file_browser";
+    public static final String BIOMETRIC_UNLOCK = "biometric_unlock";
+
+    private static final String PREF_PREFIX = "pro_plugin_";
+    private final SharedPreferences preferences;
+
+    public ProPluginRegistry(Context context) {
+        this.preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    public boolean isEnabled(String key) {
+        return preferences.getBoolean(PREF_PREFIX + key, true);
+    }
+
+    public void setEnabled(String key, boolean enabled) {
+        preferences.edit().putBoolean(PREF_PREFIX + key, enabled).apply();
+    }
+}

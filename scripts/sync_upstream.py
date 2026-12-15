@@ -30,7 +30,7 @@ def map_upstream_path(rel_path: str) -> str | None:
         return "android/licenses/ThirdPartyLicenses.json"
     if rel_path.startswith("apps/android/"):
         mapped = "android/" + rel_path[len("apps/android/"):]
-        if mapped == "android/app/debug.keystore":
+        if mapped == "android/app/debug.keystore" or mapped.startswith("android/app/src/pro/"):
             return None
         return mapped
     if rel_path.startswith("libs/wire/"):
@@ -80,6 +80,7 @@ def rewrite_content(local_rel: str, raw: bytes) -> bytes:
         ("parents[3] / 'PRIVACY.md'", "parents[2] / 'PRIVACY.md'"),
         ("rootProject.file('../../scripts/generate_mobile_cursors.py')", "rootProject.file('../scripts/generate_mobile_cursors.py')"),
         ('add_mobile_direct_connection("../../..")', 'add_mobile_direct_connection("../..")'),
+        ("    sourceSets.main.jniLibs.srcDirs", "    sourceSets.main.java.srcDirs = ['src/main/java', 'src/pro/java']\n    sourceSets.main.jniLibs.srcDirs"),
         ('"../../../apps/desktop/', '"../../apps/desktop/'),
         ('add_shflags("-Wl,-z,max-page-size=16384", "-Wl,-z,common-page-size=16384", {force = true})', 'add_shflags("-Wl,-z,max-page-size=16384", "-Wl,-z,common-page-size=16384", "-Wl,--no-undefined", {force = true})'),
     )

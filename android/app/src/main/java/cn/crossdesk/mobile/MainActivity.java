@@ -1142,6 +1142,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         link(backup,L10n.tr("导出配置"),L10n.tr("加密备份"),this::promptExportConfig);
         ui.divider(backup);
         link(backup,L10n.tr("导入配置"),L10n.tr("从文件恢复"),this::launchImportConfig);
+        ui.gap(content,28);LinearLayout proSection=section(content,L10n.tr("Pro 扩展插件"),MobileUi.SETTINGS_CARD_RADIUS);cn.crossdesk.mobile.pro.ProSettingsPlugin.appendSettingsSection(this,proSection);
         ui.gap(content,28);LinearLayout about=section(content,"",MobileUi.SETTINGS_CARD_RADIUS);LinearLayout aboutLink=link(about,L10n.tr("关于"),L10n.tr("新版本"),this::about);aboutUpdateRow=aboutLink;
         aboutUpdateLabel=(TextView)aboutLink.getChildAt(1);aboutUpdateLabel.setPadding(0,0,dp(8),0);
         aboutUpdateDot=updateDot();LinearLayout.LayoutParams dotPosition=new LinearLayout.LayoutParams(dp(8),dp(8));dotPosition.setMarginEnd(dp(8));aboutLink.addView(aboutUpdateDot,2,dotPosition);renderAppUpdates();
@@ -2086,9 +2087,21 @@ public final class MainActivity extends Activity implements NativeSession.Listen
 
     private void releaseKeys() { physicalKeyboard.releaseAll(); }
     private void navigateBack(){if(backAction==null)return;navigatingBack=true;try{backAction.run();}finally{navigatingBack=false;}}
+    private cn.crossdesk.mobile.pro.ProBiometricUnlockPlugin proBiometric;
+    private void triggerProBiometricUnlock() {
+        if (session == null || connectedRemote.isEmpty()) return;
+        if (!ProBridge.isPluginEnabled(this, cn.crossdesk.mobile.pro.ProPluginRegistry.BIOMETRIC_UNLOCK)) return;
+        if (proBiometric == null) proBiometric = new cn.crossdesk.mobile.pro.ProBiometricUnlockPlugin();
+        proBiometric.promptAndUnlock(this, connectedRemote, pwd -> {
+            if (session != null && pwd != null) session.text(pwd);
+        });
+    }
     private void back() {
         if (session != null && ready) {
-            if (controls != null) controls.dismissPanelOnBack();
+            if (controls != null && controls.dismissPanelOnBack()) return;
+            if (ProBridge.isPluginEnabled(this, cn.crossdesk.mobile.pro.ProPluginRegistry.BACK_GESTURE)) {
+                confirmDisconnect();
+            }
             return;
         }
         pageHost.finish();
