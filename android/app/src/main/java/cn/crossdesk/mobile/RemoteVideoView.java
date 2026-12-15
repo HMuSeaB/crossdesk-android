@@ -48,6 +48,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final Session session;
     final RemoteMouseInput mouseInput;
     java.util.function.IntConsumer videoBottomChanged;
+    ProBridge.ViewportGapListener proViewportGap;
     Runnable remoteFocusChanged;
     private VirtualMouseBar virtualMouse;
     private boolean fixedMousePointer;
@@ -539,6 +540,13 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         video.setTranslationX(active.offsetX()); video.setTranslationY(active.offsetY());
         mouseInput.viewportWidth = active.width(); mouseInput.viewportHeight = active.height();
         if (videoBottomChanged != null) videoBottomChanged.accept(Math.round(active.top() + active.height()));
+        if (proViewportGap != null && getWidth() > 0) {
+            int leftGap = Math.max(0, Math.round(active.left()));
+            int rightGap = Math.max(0, Math.round(getWidth() - (active.left() + active.width())));
+            int minDock = ProBridge.dp(getContext(), 56);
+            boolean docked = !viewport.isZoomed() && leftGap >= minDock && rightGap >= minDock;
+            proViewportGap.onGap(docked, leftGap, rightGap);
+        }
         cursor.invalidate();
     }
     private float mouseBarMaxY(RemoteViewport active) {

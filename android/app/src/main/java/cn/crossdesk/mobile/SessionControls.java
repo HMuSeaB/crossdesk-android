@@ -157,7 +157,15 @@ final class SessionControls extends FrameLayout {
         });
         initProPlugins(context);
     }
-    private void syncProSideBar() { if (proSideBar != null) proSideBar.setState(waiting.getVisibility() == GONE, keyboard.isOpen(), menu != null, pictureInPicture); }
+    void proViewportGap(boolean docked, int leftGap, int rightGap) {
+        if (proStatsHud != null) proStatsHud.onViewportGap(docked, leftGap);
+        if (proSideBar != null) proSideBar.onViewportGap(docked, rightGap);
+    }
+    private void syncProSideBar() {
+        boolean sideEnabled = ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SIDE_BAR);
+        orb.setVisibility(sideEnabled ? GONE : VISIBLE);
+        if (proSideBar != null) proSideBar.setState(waiting.getVisibility() == GONE, keyboard.isOpen(), menu != null, pictureInPicture);
+    }
     private void initProPlugins(Context context) {
         proStatsHud = new cn.crossdesk.mobile.pro.ProStatsHudPlugin(context, this);
         proSideBar = new cn.crossdesk.mobile.pro.ProSideBarPlugin(context, this, new ProBridge.SessionHost() {
@@ -420,6 +428,7 @@ final class SessionControls extends FrameLayout {
         settingRows.clear();
         orb.setContentDescription(L10n.tr("展开远程控制菜单"));
         if (restoreMouse) positionMouse();
+        syncProSideBar();
         updateOrbIdleTimer();
     }
     private void openMenu(String page){
@@ -515,6 +524,8 @@ final class SessionControls extends FrameLayout {
                 if (index == 2 && gameVideo != null && (gameVideo.nativeTouchEnabled() || gameVideo.pointerPinned())) continue;
                 if(gameActive&&index<=2)continue;
                 if (index == 9 && !privacy.desktopAvailable) continue;
+                if (ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SIDE_BAR) &&
+                        (index == 0 || index == 1 || index == 6)) continue;
                 visibleControls.add(index);
             }
             int controlCount=visibleControls.size();
@@ -548,6 +559,14 @@ final class SessionControls extends FrameLayout {
             settingRows.add(new SettingRow(body,1,L10n.tr("画面采集帧率"),new String[]{"30 fps","60 fps","120 fps","144 fps"},new int[]{30,60,120,144}));ui.gap(body,12);
             settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
         }
+        if (page.equals("controls") && gameSession != null && !gameSession.isViewOnly()) {
+            ui.gap(menu, 7);
+            TextView browseFiles = ui.action(L10n.tr("浏览电脑文件"), ui.blue, () -> { closeMenu(); openProOrUpstreamFiles(); });
+            browseFiles.setMinHeight(ui.dp(34));
+            browseFiles.setTextSize(14);
+            browseFiles.setBackground(ui.background(ui.dark ? ui.control : 0xFFF0F0F2, 8));
+            menu.addView(browseFiles, ui.size(-1, 34));
+        }
         if (!filePage) {
             ui.gap(menu, 9);
             TextView disconnect = ui.action(L10n.tr("断开连接"), Color.WHITE, () -> {
@@ -558,7 +577,8 @@ final class SessionControls extends FrameLayout {
             disconnect.setBackground(ui.background(DANGER_FILL, 8));
             menu.addView(disconnect, ui.size(-1, 34));
         }
-        addView(menu,new LayoutParams(panelWidth(getWidth()),panelHeight(getHeight())));orb.bringToFront();orb.setContentDescription(L10n.tr("收起远程控制菜单"));
+        addView(menu,new LayoutParams(panelWidth(getWidth()),panelHeight(getHeight())));orb.bringToFront();if(proSideBar!=null)proSideBar.bringToFront();orb.setContentDescription(L10n.tr("收起远程控制菜单"));
+        syncProSideBar();
         positionMouse();
         updateOrbIdleTimer();
     }

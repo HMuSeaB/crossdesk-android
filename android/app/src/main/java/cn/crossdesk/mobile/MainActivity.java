@@ -886,6 +886,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         controls.setVirtualMouseVisible(virtualMousePreference.visible());
         controls.attachGamePad(session,video,sessionDefaults);
         video.videoBottomChanged = controls::videoBottomChanged;
+        video.proViewportGap = controls::proViewportGap;
         controls.attachMouseBar(safeArea,safeArea.indexOfChild(root),new VirtualMouseBar(ui,video.mouseInput));
         privacyChanged();
         video.remoteFocusChanged = () -> {

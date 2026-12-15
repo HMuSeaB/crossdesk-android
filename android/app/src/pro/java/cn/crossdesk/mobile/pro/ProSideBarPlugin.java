@@ -120,9 +120,11 @@ public final class ProSideBarPlugin {
                 : ProBridge.strokeBackground(context, 0xCC16161B, 14, 0.5f, 0x33FFFFFF));
     }
 
+    public void bringToFront() { bar.bringToFront(); }
+
     public void refreshVisibility() {
         boolean enabled = ProBridge.isPluginEnabled(context, ProPluginRegistry.SIDE_BAR);
-        boolean show = enabled && sessionReady && !pictureInPicture && !keyboardOpen && !menuOpen;
+        boolean show = enabled && sessionReady && !pictureInPicture && !keyboardOpen;
         bar.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) refreshMicState();
     }

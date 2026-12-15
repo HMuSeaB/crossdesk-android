@@ -13,6 +13,9 @@ import cn.crossdesk.mobile.pro.ProPluginRegistry;
 
 /** Minimal package-private bridge exposing MobileUi/L10n/SecretStore to cn.crossdesk.mobile.pro. */
 public final class ProBridge {
+    public interface ViewportGapListener {
+        void onGap(boolean docked, int leftGapPx, int rightGapPx);
+    }
     public interface SessionHost {
         void openControlsMenu();
         void toggleKeyboard();

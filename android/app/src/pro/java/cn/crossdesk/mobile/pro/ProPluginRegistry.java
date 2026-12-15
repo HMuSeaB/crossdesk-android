@@ -21,7 +21,7 @@ public final class ProPluginRegistry {
     }
 
     public boolean isEnabled(String key) {
-        return preferences.getBoolean(PREF_PREFIX + key, true);
+        return preferences.getBoolean(PREF_PREFIX + key, !THUMB_MOUSE.equals(key));
     }
 
     public void setEnabled(String key, boolean enabled) {
