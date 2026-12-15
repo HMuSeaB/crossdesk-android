@@ -1658,13 +1658,13 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @Override public void fileBrowserChanged(JSONObject event) {
         if (!ready) return;
         if (controls != null) controls.fileBrowserChanged(event);
-        if (proDirectFileBrowser != null) proDirectFileBrowser.onEvent(event);
+        if (proDirectFileBrowser != null && proDirectFileBrowser.isShowing()) proDirectFileBrowser.onFileBrowserMessage(event);
     }
     @Override public void filesChanged(String feedback){
         if(!ready||session==null)return;
         if (controls != null) controls.filesChanged();
-        if (proDirectFileBrowser != null) {
-            proDirectFileBrowser.onReceivedFileUpdated(!session.files.isEmpty() ? session.files.get(0).file : null);
+        if (proDirectFileBrowser != null && proDirectFileBrowser.isShowing()) {
+            proDirectFileBrowser.show(connectedRemote, session.files.size() > 0 ? session.files.get(0).file : null);
         }
         if(!feedback.isEmpty())toast(feedback);
     }
@@ -1824,7 +1824,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             proDirectFileBrowser = new cn.crossdesk.mobile.pro.ProFileBrowserPlugin(this, new cn.crossdesk.mobile.pro.ProFileBrowserPlugin.Transport() {
                 @Override public void send(JSONObject request) { if (ready && session != null) session.browseFiles(request); }
                 @Override public void saveReceivedFile() {
-                    if (session != null && !session.files.isEmpty() && session.files.get(0).canSave()) {
+                    if (session != null && session.files.size() > 0 && session.files.get(0).canSave()) {
                         MainActivity.this.saveReceivedFile(session.files.get(0).file);
                     }
                 }
@@ -1833,7 +1833,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 }
             });
         }
-        proDirectFileBrowser.show(connectedRemote, (session != null && !session.files.isEmpty()) ? session.files.get(0).file : null);
+        proDirectFileBrowser.show(connectedRemote, (session != null && session.files.size() > 0) ? session.files.get(0).file : null);
     }
     @Override public void connected(){
         // Transport readiness can be reported again after ICE changes its selected path.
