@@ -42,22 +42,23 @@ final class RemoteShortcutPanel {
             root.addView(desktop,new LinearLayout.LayoutParams(-1,ui.dp(40)));
         }
         List<RemoteShortcuts.Item> items=new ArrayList<>();for(RemoteShortcuts.Item item:store.items(platform))if(item.group.equals(groups[category]))items.add(item);
-        int count=Math.max(1,(items.size()+5)/6);page=Math.min(page,count-1);
+        boolean landscape = context.getResources().getConfiguration().screenWidthDp > context.getResources().getConfiguration().screenHeightDp;
+        int cols = landscape ? 5 : 4;
+        int rows = Math.max(1, (items.size() + cols - 1) / cols);
         ScrollView gridScroll=new ScrollView(context);gridScroll.setFillViewport(true);root.addView(gridScroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout grid=ui.column();grid.setMinimumHeight(ui.dp(items.isEmpty()?44:108));gridScroll.addView(grid,new FrameLayout.LayoutParams(-1,-2));
         if(items.isEmpty()){TextView empty=text(L10n.tr(platform.equals("unknown")?"等待远端平台信息":category==2?"选择桌面方案以加载系统预设":"还没有自定义快捷键"),13);empty.setGravity(Gravity.CENTER);grid.addView(empty,new LinearLayout.LayoutParams(-1,-1));}
-        else for(int row=0;row<2;row++){
-            LinearLayout line=ui.row();for(int col=0;col<3;col++){
-                int index=page*6+row*3+col;LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
+        else for(int row=0;row<rows;row++){
+            LinearLayout line=ui.row();for(int col=0;col<cols;col++){
+                int index=row*cols+col;LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,ui.dp(50),1);params.setMargins(ui.dp(3),ui.dp(3),ui.dp(3),ui.dp(3));
                 if(index>=items.size()){line.addView(new View(context),params);continue;}
                 RemoteShortcuts.Item item=items.get(index);LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(ui.dp(3),0,ui.dp(3),0);tile.setBackground(ui.background(dark()?0xFF353A43:Color.WHITE,7));
-                TextView name=text(item.title(),13);name.setGravity(Gravity.CENTER);name.setMaxLines(2);tile.addView(name);TextView chord=text(item.chord(),11);chord.setGravity(Gravity.CENTER);chord.setMaxLines(2);tile.addView(chord);
+                TextView name=text(item.title(),12);name.setGravity(Gravity.CENTER);name.setMaxLines(1);tile.addView(name);TextView chord=text(item.chord(),10);chord.setGravity(Gravity.CENTER);chord.setMaxLines(1);tile.addView(chord);
                 tile.setContentDescription(item.title()+", "+item.chord());tile.setClickable(true);tile.setFocusable(true);tile.setOnClickListener(v->send.accept(item));line.addView(tile,params);
-            }grid.addView(line,new LinearLayout.LayoutParams(-1,0,1));
+            }grid.addView(line,new LinearLayout.LayoutParams(-1,-2));
         }
         LinearLayout footer=ui.row();footer.setGravity(Gravity.CENTER_VERTICAL);
-        if(count>1){TextView previous=button("‹",()->{page--;refresh();});previous.setEnabled(page>0);previous.setContentDescription(L10n.tr("上一页"));footer.addView(previous);footer.addView(text((page+1)+" / "+count,12));TextView next=button("›",()->{page++;refresh();});next.setEnabled(page+1<count);next.setContentDescription(L10n.tr("下一页"));footer.addView(next);}
-        else footer.addView(text(RemoteShortcuts.platformName(platform),12));
+        footer.addView(text(RemoteShortcuts.platformName(platform),12));
         footer.addView(new View(context),new LinearLayout.LayoutParams(0,1,1));TextView edit=button(L10n.tr("管理与自定义"),this::manage);edit.setEnabled(!platform.equals("unknown"));footer.addView(edit);root.addView(footer,new LinearLayout.LayoutParams(-1,ui.dp(44)));
         return root;
     }

@@ -18,7 +18,7 @@ public final class ProPluginRegistry {
     public static final String BIOMETRIC_UNLOCK = "biometric_unlock";
 
     private static final String PREF_PREFIX = "pro_plugin_";
-    private static final String KEY_DUAL_MODE_MIGRATED = "pro_mouse_dual_v2";
+    private static final String KEY_DUAL_MODE_MIGRATED = "pro_mouse_dual_v3";
     private final SharedPreferences preferences;
 
     public ProPluginRegistry(Context context) {
@@ -32,13 +32,12 @@ public final class ProPluginRegistry {
                 .putBoolean(KEY_DUAL_MODE_MIGRATED, true)
                 .putBoolean(PREF_PREFIX + CLASSIC_MOUSE, true)
                 .putBoolean(PREF_PREFIX + THUMB_MOUSE, true)
-                .putBoolean(PREF_PREFIX + SHOW_LOCAL_CURSOR, false)
+                .putBoolean(PREF_PREFIX + SHOW_LOCAL_CURSOR, true)
                 .apply();
     }
 
     public boolean isEnabled(String key) {
-        boolean defaultVal = !SHOW_LOCAL_CURSOR.equals(key);
-        return preferences.getBoolean(PREF_PREFIX + key, defaultVal);
+        return preferences.getBoolean(PREF_PREFIX + key, true);
     }
 
     public void setEnabled(String key, boolean enabled) {
