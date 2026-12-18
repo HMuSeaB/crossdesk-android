@@ -90,3 +90,17 @@
    - 自动运行 `verify_pro_hooks.py` 与 `:app:compileDebugJavaWithJavac` 预检并将结果评论到 PR。
 4. **已知待办**：
    - 原 `v1.7.8` 中的「三指呼出/收起键盘手势」（`dd8cce3`）如后续需要，可在 `RemoteVideoView.java` 多指手势分支中接入 `SessionControls.toggleKeyboard()`。
+
+---
+
+## 五、本地目录与维护路径索引
+
+| 类别 | 本地路径 | 用途与说明 |
+| :--- | :--- | :--- |
+| **Android 魔改主仓库** | `D:\PortableTools\crossdesk-android` | 当前唯一主力开发/同步仓库（已对齐 `main`，关联远程 `HMuSeaB/crossdesk-android`） |
+| **上游桌面端参考仓库** | `D:\PortableTools\crossdesk` | `kunkundi/crossdesk` 源码参考（用于核对桌面端/协议实现，约 29 MB） |
+| **Antigravity 对话主记录** | `C:\Users\36230\.gemini\antigravity\conversations` | 全部历史会话记录（约 1.19 GB，请勿整目录删除） |
+| **Antigravity 会话工件** | `C:\Users\36230\.gemini\antigravity\brain` | 各会话计划、截图、临时 `scratch/` 目录（约 407 MB；`b4eb7577...\scratch\` 临时仓库已清空） |
+| **Antigravity 历史备份** | `C:\Users\36230\.gemini\antigravity\backups` | 工具或主题历史备份目录（约 165 MB，可按需定期清理） |
+| **Antigravity 归档媒体** | `C:\Users\36230\.gemini\antigravity\_archived_media` | 已归档历史图片/媒体缓存（约 40.7 MB，可按需清理） |
+| **Antigravity 主题补丁** | `C:\Users\36230\.gemini\antigravity\theme-patch` & `theme-patch-upstream` | 界面主题与汉化补丁目录（约 35.3 MB） |
