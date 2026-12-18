@@ -41,6 +41,8 @@ public final class ProSettingsPlugin {
                         ProBridge.tr("右侧边栏功能区"), ProBridge.tr("快捷访问麦克风、键盘、鼠标、文件与解锁"), true);
                 addItem(context, card, registry, ProPluginRegistry.BACK_GESTURE,
                         ProBridge.tr("横屏侧滑退出确认"), ProBridge.tr("全屏远控时从左边缘右滑弹出退出确认"), true);
+                addItem(context, card, registry, ProPluginRegistry.FORCE_LANDSCAPE,
+                        ProBridge.tr("连接即强制横屏"), ProBridge.tr("手机连入远程桌面时强制保持横屏（忽略自动旋转）"), true);
             } else if (lastTab == 1) {
                 addItem(context, card, registry, ProPluginRegistry.CLASSIC_MOUSE,
                         ProBridge.tr("经典拟物虚拟鼠标"), ProBridge.tr("屏幕触控模式下显示（左/右键、滚轮与可拖动底部）"), false);

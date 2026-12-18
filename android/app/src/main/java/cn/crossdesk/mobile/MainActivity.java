@@ -851,7 +851,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         dialog.setContentView(card);dialog.setCanceledOnTouchOutside(false);dialog.setOnCancelListener(d->end(""));Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setDimAmount(.08f);}dialog.show();if(w!=null)w.setLayout(dp(292),-2);
     }
     private void applySessionOrientation() {
-        RemoteOrientation.apply(this, sessionDefaults, preferences, !isTablet() && !isInMultiWindowMode());
+        boolean fullScreenPhone = !isTablet() && !isInMultiWindowMode();
+        if (fullScreenPhone && ProBridge.isPluginEnabled(this, cn.crossdesk.mobile.pro.ProPluginRegistry.FORCE_LANDSCAPE)) {
+            if (getRequestedOrientation() != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            }
+            return;
+        }
+        RemoteOrientation.apply(this, sessionDefaults, preferences, fullScreenPhone);
     }
 
     private void sessionScreen(){

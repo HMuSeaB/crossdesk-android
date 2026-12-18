@@ -8,6 +8,7 @@ public final class ProPluginRegistry {
     public static final String STATS_HUD = "stats_hud";
     public static final String SIDE_BAR = "side_bar";
     public static final String BACK_GESTURE = "back_gesture";
+    public static final String FORCE_LANDSCAPE = "force_landscape";
     public static final String SCROLL_INERTIA = "scroll_inertia";
     public static final String CLASSIC_MOUSE = "classic_mouse";
     public static final String THUMB_MOUSE = "thumb_mouse";
@@ -37,7 +38,8 @@ public final class ProPluginRegistry {
     }
 
     public boolean isEnabled(String key) {
-        return preferences.getBoolean(PREF_PREFIX + key, true);
+        boolean defaultEnabled = !FORCE_LANDSCAPE.equals(key);
+        return preferences.getBoolean(PREF_PREFIX + key, defaultEnabled);
     }
 
     public void setEnabled(String key, boolean enabled) {

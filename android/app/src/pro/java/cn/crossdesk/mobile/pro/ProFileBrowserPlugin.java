@@ -158,6 +158,7 @@ public final class ProFileBrowserPlugin {
         }
         dialog.setOnDismissListener(d -> {
             cancelTimeout();
+            try { transport.send(new JSONObject().put("close", true)); } catch (Exception ignored) { }
             transport.onClosed();
         });
         dialog.show();
@@ -175,6 +176,9 @@ public final class ProFileBrowserPlugin {
         dialog = null;
         if (current != null) {
             if (!notify) current.setOnDismissListener(null);
+            else {
+                try { transport.send(new JSONObject().put("close", true)); } catch (Exception ignored) { }
+            }
             if (current.isShowing()) current.dismiss();
         }
     }
@@ -184,68 +188,74 @@ public final class ProFileBrowserPlugin {
     }
 
     public void onFileBrowserMessage(JSONObject msg) {
-        if (!isShowing()) return;
-        String op = msg.optString("op", "");
-        if ("notice".equals(op)) {
-            boolean ok = msg.optBoolean("ok", false);
-            String err = msg.optString("error", "");
-            if (!ok && !err.isEmpty()) showStatus(ProBridge.format("传输失败：{0}", err), 0xFFFF3B30);
-            return;
-        }
-        if (!"reply".equals(op)) return;
-        int id = msg.optInt("id", 0);
-        if (id == activeCopyRequestId) {
-            cancelTimeout();
-            if (!msg.optBoolean("ok", false)) {
-                showStatus(ProBridge.format("下载请求失败：{0}", msg.optString("error", "unknown")), 0xFFFF3B30);
-            } else {
+        if (!isShowing() || msg == null) return;
+        String state = msg.optString("state", "");
+        switch (state) {
+            case "page": {
+                cancelTimeout();
+                activeListRequestId = 0;
+                boolean append = msg.optBoolean("append", false);
+                if (!append) {
+                    entries.clear();
+                    currentPath = msg.optString("path", currentPath);
+                    if (homePath.isEmpty() && !currentPath.isEmpty() && !"@roots".equals(currentPath)) {
+                        homePath = currentPath;
+                        renderQuickBar();
+                    }
+                    parentPath = msg.optString("parent", "");
+                    pathView.setText("@roots".equals(currentPath) ? ProBridge.tr("电脑磁盘根目录") : currentPath);
+                    upButton.setEnabled(!"@roots".equals(currentPath));
+                    upButton.setAlpha(upButton.isEnabled() ? 1f : 0.45f);
+                    renderBookmarkButton();
+                }
+                JSONArray arr = msg.optJSONArray("entries");
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject item = arr.optJSONObject(i);
+                        if (item == null) continue;
+                        String name = item.optString("name", "");
+                        if (name.isEmpty()) continue;
+                        String itemPath = item.optString("path", "");
+                        if (itemPath.isEmpty()) itemPath = joinPath(currentPath, name);
+                        entries.add(new Entry(
+                                name,
+                                itemPath,
+                                item.optBoolean("directory", false),
+                                item.optLong("size", 0L),
+                                item.optBoolean("link", false)));
+                    }
+                }
+                renderEntries();
+                if (msg.optBoolean("more", false)) {
+                    showStatus(ProBridge.tr("正在加载目录…"), 0xFF0A84FF);
+                } else {
+                    hideStatusIfLoading();
+                }
+                break;
+            }
+            case "error":
+                cancelTimeout();
+                activeListRequestId = 0;
+                showStatus(ProBridge.tr("无法打开目录，请点击重试"), 0xFFFF3B30);
+                break;
+            case "unsupported":
+                cancelTimeout();
+                activeListRequestId = 0;
+                activeCopyRequestId = 0;
+                showStatus(ProBridge.tr("远端不支持远程文件浏览（请确认桌面端为 v1.7.8 或以上）"), 0xFFFF3B30);
+                break;
+            case "queued":
+                cancelTimeout();
+                activeCopyRequestId = 0;
                 showStatus(ProBridge.tr("电脑已开始发送文件，请稍候…"), 0xFF0A84FF);
-            }
-            return;
-        }
-        if (id != activeListRequestId) return;
-        cancelTimeout();
-        if (!msg.optBoolean("ok", false)) {
-            String err = msg.optString("error", "unavailable");
-            showStatus(ProBridge.format("无法打开目录：{0}", err), 0xFFFF3B30);
-            return;
-        }
-        int offset = msg.optInt("offset", 0);
-        if (offset == 0) entries.clear();
-        currentPath = msg.optString("path", currentPath);
-        if (homePath.isEmpty() && !currentPath.isEmpty() && !"@roots".equals(currentPath)) {
-            homePath = currentPath;
-            renderQuickBar();
-        }
-        parentPath = msg.optString("parent", "");
-        pathView.setText("@roots".equals(currentPath) ? ProBridge.tr("电脑磁盘根目录") : currentPath);
-        upButton.setEnabled(!"@roots".equals(currentPath));
-        upButton.setAlpha(upButton.isEnabled() ? 1f : 0.45f);
-        renderBookmarkButton();
-
-        JSONArray arr = msg.optJSONArray("entries");
-        if (arr != null) {
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject item = arr.optJSONObject(i);
-                if (item == null) continue;
-                String name = item.optString("name", "");
-                if (name.isEmpty()) continue;
-                String itemPath = item.optString("path", "");
-                if (itemPath.isEmpty()) itemPath = joinPath(currentPath, name);
-                entries.add(new Entry(
-                        name,
-                        itemPath,
-                        item.optBoolean("directory", false),
-                        item.optLong("size", 0L),
-                        item.optBoolean("link", false)));
-            }
-        }
-        renderEntries();
-        String next = msg.optString("next", "");
-        if (msg.optBoolean("truncated", false) && !next.isEmpty()) {
-            requestList(currentPath, next);
-        } else {
-            hideStatusIfLoading();
+                break;
+            case "failed":
+                cancelTimeout();
+                activeCopyRequestId = 0;
+                showStatus(ProBridge.tr("下载请求失败，请重试"), 0xFFFF3B30);
+                break;
+            default:
+                break;
         }
     }
 
@@ -369,31 +379,21 @@ public final class ProFileBrowserPlugin {
             showStatus(ProBridge.tr("正在加载目录…"), 0xFF0A84FF);
         }
         try {
-            JSONObject req = new JSONObject()
-                    .put("type", "file_browser")
-                    .put("version", 1)
-                    .put("id", id)
-                    .put("op", "list")
-                    .put("path", path)
-                    .put("pagination", 1);
-            if (!cursor.isEmpty()) req.put("cursor", cursor);
+            JSONObject req = new JSONObject().put("path", path == null ? "" : path);
             transport.send(req);
             armTimeout(id, true);
         } catch (Exception ignored) { }
     }
 
     private void requestDownload(Entry entry) {
+        if (currentPath.isEmpty() || "@roots".equals(currentPath)) return;
         int id = nextRequestId++;
         activeCopyRequestId = id;
         showStatus(ProBridge.format("正在向电脑请求：{0}", entry.name), 0xFF0A84FF);
         try {
             JSONObject req = new JSONObject()
-                    .put("type", "file_browser")
-                    .put("version", 1)
-                    .put("id", id)
-                    .put("op", "copy")
-                    .put("paths", new JSONArray().put(entry.path))
-                    .put("destination", "mobile");
+                    .put("path", currentPath)
+                    .put("names", new JSONArray().put(entry.name));
             transport.send(req);
             armTimeout(id, false);
         } catch (Exception ignored) { }

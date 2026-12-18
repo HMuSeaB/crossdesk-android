@@ -25,6 +25,7 @@ CHECKS: dict[str, list[str]] = {
         "proSettingsPage()",
         "ProSettingsPlugin.renderPage",
         "BACK_GESTURE",
+        "FORCE_LANDSCAPE",
         "toggleFillScreen",
         "promptFileBrowser",
     ],
