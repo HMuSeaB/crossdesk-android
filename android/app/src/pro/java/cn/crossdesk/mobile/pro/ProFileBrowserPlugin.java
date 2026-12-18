@@ -88,12 +88,12 @@ public final class ProFileBrowserPlugin {
         loadBookmarks();
         dismiss(false);
 
-        LinearLayout root = makeColumn(context);
-        root.setBackground(ProBridge.background(context, 0xFFFFFFFF, 16));
+        LinearLayout root = ProBridge.card(context, 16);
         root.setPadding(ProBridge.dp(context, 14), ProBridge.dp(context, 14), ProBridge.dp(context, 14), ProBridge.dp(context, 14));
 
         LinearLayout header = makeRow(context);
         TextView title = ProBridge.text(context, ProBridge.tr("浏览电脑文件"), 16, true);
+        title.setTextColor(ProBridge.colorInk(context));
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
 
         bookmarkButton = chipButton("☆", this::toggleBookmark);
@@ -286,11 +286,13 @@ public final class ProFileBrowserPlugin {
     }
 
     private void addQuickChip(String label, String path, boolean accent, Runnable onLongPress) {
-        TextView chip = ProBridge.actionText(context, label, accent ? Color.WHITE : 0xFF1C1C1E, () -> requestList(path, ""));
+        int textColor = accent ? Color.WHITE : ProBridge.colorInk(context);
+        int bgColor = accent ? 0xFF284D88 : ProBridge.colorControl(context);
+        TextView chip = ProBridge.actionText(context, label, textColor, () -> requestList(path, ""));
         chip.setTextSize(12);
         chip.setMinHeight(ProBridge.dp(context, 28));
         chip.setPadding(ProBridge.dp(context, 10), 0, ProBridge.dp(context, 10), 0);
-        chip.setBackground(ProBridge.background(context, accent ? 0xFF284D88 : 0xFFF2F2F7, 14));
+        chip.setBackground(ProBridge.background(context, bgColor, 14));
         if (onLongPress != null) {
             chip.setOnLongClickListener(v -> { onLongPress.run(); return true; });
         }
@@ -337,7 +339,7 @@ public final class ProFileBrowserPlugin {
         bookmarkButton.setEnabled(canBookmark);
         bookmarkButton.setAlpha(canBookmark ? 1f : 0.45f);
         bookmarkButton.setText(marked ? "★" : "☆");
-        bookmarkButton.setTextColor(marked ? 0xFFFFD60A : 0xFF1C1C1E);
+        bookmarkButton.setTextColor(marked ? 0xFFFFD60A : ProBridge.colorInk(context));
     }
 
     private int indexOfBookmark(String path) {
@@ -442,6 +444,7 @@ public final class ProFileBrowserPlugin {
             });
 
             TextView nameView = ProBridge.text(context, (entry.directory ? "📁 " : "📄 ") + entry.name, 14, entry.directory);
+            nameView.setTextColor(ProBridge.colorInk(context));
             nameView.setSingleLine(true);
             nameView.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             row.addView(nameView, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -481,11 +484,11 @@ public final class ProFileBrowserPlugin {
     }
 
     private TextView chipButton(String label, Runnable click) {
-        TextView btn = ProBridge.actionText(context, label, 0xFF1C1C1E, click);
+        TextView btn = ProBridge.actionText(context, label, ProBridge.colorInk(context), click);
         btn.setTextSize(12);
         btn.setMinHeight(ProBridge.dp(context, 32));
         btn.setPadding(ProBridge.dp(context, 10), 0, ProBridge.dp(context, 10), 0);
-        btn.setBackground(ProBridge.background(context, 0xFFF2F2F7, 8));
+        btn.setBackground(ProBridge.background(context, ProBridge.colorControl(context), 8));
         return btn;
     }
 
