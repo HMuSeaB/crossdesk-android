@@ -87,7 +87,7 @@
      ```
 3. **自动同步工作流（`.github/workflows/upstream-watch.yml`）**：
    - 定时检查仅当上游变更命中 `apps/android/`、`libs/`、`deps/`、`PRIVACY.md`、`cursor_image_decode.cpp` 等路径时才发起同步 PR。
-   - 自动运行 `verify_pro_hooks.py` 与 `:app:compileDebugJavaWithJavac` 预检并将结果评论到 PR。
+   - 自动运行 `verify_pro_hooks.py` 与 `:app:compileDebugJavaWithJavac` 预检并将结果评论到 PR；无冲突且门禁通过时自动合并到 `main` 并触发 `Build Android` 打包发布。
 4. **已知待办**：
    - 原 `v1.7.8` 中的「三指呼出/收起键盘手势」（`dd8cce3`）如后续需要，可在 `RemoteVideoView.java` 多指手势分支中接入 `SessionControls.toggleKeyboard()`。
 

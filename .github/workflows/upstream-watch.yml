@@ -14,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   watch:
@@ -169,7 +170,12 @@ jobs:
           RC=$?
           set -e
           if [ "${RC}" -eq 0 ]; then
-            gh pr comment "${BRANCH}" --body "✅ **编译门禁通过**：\`:app:compileDebugJavaWithJavac\`（含 Native 依赖）编译成功，可直接合并触发构建。"
+            if gh pr merge "${BRANCH}" --merge --delete-branch; then
+              gh workflow run build-android.yml --ref main
+              gh pr comment "${BRANCH}" --body "✅ **编译门禁通过**：\`:app:compileDebugJavaWithJavac\`（含 Native 依赖）编译成功，已自动合并到 \`main\` 并触发 \`Build Android\` 打包发布。" || true
+            else
+              gh pr comment "${BRANCH}" --body "✅ **编译门禁通过**：\`:app:compileDebugJavaWithJavac\`（含 Native 依赖）编译成功，但自动合并未成功，请手动合并触发构建。"
+            fi
           else
             TAIL_LOG="$(tail -n 60 /tmp/compile_check.log)"
             printf '❌ **编译门禁失败**（exit %s），请按下方报错修复后再合并：\n\n```\n%s\n```\n' "${RC}" "${TAIL_LOG}" > /tmp/pr_comment.md
