@@ -101,8 +101,10 @@ MiniRtcParams ControllerSession::Parameters() {
   p.video_content_type = MiniRtcVideoContentTypeScreenContent;
   p.video_quality = MiniRtcVideoQualityLow;
   p.video_frame_rate = 30;
+  // Pro: quality-first. Balanced dropped resolution to ~400px wide on
+  // bandwidth-limited TURN relays; maintain resolution, shed frame rate.
   p.video_degradation_preference =
-      MiniRtcVideoDegradationPreferenceBalanced;
+      MiniRtcVideoDegradationPreferenceMaintainResolution;
   p.on_signal_status = Signal;
   p.on_connection_status = Connection;
   p.on_net_status_report = Network;
@@ -488,6 +490,9 @@ void ControllerSession::Preview() {
   // The encoder cadence is independently specified by frame_rate.
   s.frame_rate = options_.fps <= 30 ? 30 : 60;
   if (options_.fps > 60 && high_frame_rate_) s.frame_rate = options_.fps;
+  // Preserve desktop text detail at every cadence, including 30 FPS previews.
+  s.preference =
+      static_cast<int>(MiniRtcVideoDegradationPreferenceMaintainResolution);
   s.audio = audio_enabled_;
   s.quality = options_.quality;
   if (resolution_) {

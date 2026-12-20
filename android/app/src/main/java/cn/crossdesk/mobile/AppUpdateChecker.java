@@ -2,7 +2,12 @@ package cn.crossdesk.mobile;
 
 import java.util.function.BiFunction;
 
-/** Main-thread local-app checks triggered by visits, session endings and manual requests. */
+/** Main-thread local-app checks triggered by visits, session endings and manual requests.
+ *
+ * Pro: the official update channel publishes packages with a different
+ * package name and signature, so they can never install over this build.
+ * Checking only produced a permanent "update available" prompt; report
+ * up-to-date without fetching anything. */
 final class AppUpdateChecker {
     enum Status { IDLE, CHECKING, UP_TO_DATE, AVAILABLE, FAILED }
     private final String currentVersion;
@@ -44,6 +49,11 @@ final class AppUpdateChecker {
     }
 
     void checkNow() {
+        // Pro: see class comment. Never fetch the official manifest.
+        if (enabled) { status = Status.UP_TO_DATE; changed.run(); }
+    }
+    @SuppressWarnings("unused")
+    private void checkNowUpstream() {
         if (!enabled || status == Status.CHECKING) return;
         status = Status.CHECKING;
         changed.run();
