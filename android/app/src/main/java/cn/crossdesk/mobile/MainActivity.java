@@ -1547,7 +1547,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-<<<<<<< local-pro
+        if(appUpdateInstaller.onActivityResult(request,data))return;
         if(request==EXPORT_CONFIG){
             String passphrase=pendingBackupPassphrase;
             pendingBackupPassphrase="";
@@ -1561,9 +1561,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             promptImportPassphrase(data.getData());
             return;
         }
-=======
-        if(appUpdateInstaller.onActivityResult(request,data))return;
->>>>>>> upstream-new (v1.7.13-3-20261220)
         if(documentSession==null||request!=documentRequest)return;
         NativeSession source=documentSession;java.io.File saved=documentToSave;
         documentSession=null;documentToSave=null;mainHandler.removeCallbacks(documentTimeout);

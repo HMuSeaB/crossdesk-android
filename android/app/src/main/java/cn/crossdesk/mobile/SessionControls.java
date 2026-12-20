@@ -626,13 +626,9 @@ final class SessionControls extends FrameLayout {
                 if (index == 11 && (gameSession == null || !gameSession.supportsNativeTouch())) continue;
                 if (index == 2 && gameVideo != null && (gameVideo.nativeTouchEnabled() || gameVideo.pointerPinned())) continue;
                 if (gameActive && (index == 0 || index == 2 || index == INVERT_WHEEL)) continue;
-<<<<<<< local-pro
-                if (index == 9 && !privacy.desktopAvailable) continue;
+                if (index == 9 && !privacy.desktopAvailable()) continue;
                 if (ProBridge.isPluginEnabled(getContext(), cn.crossdesk.mobile.pro.ProPluginRegistry.SIDE_BAR) &&
                         (index == 0 || index == 1 || index == 6)) continue;
-=======
-                if (index == 9 && !privacy.desktopAvailable()) continue;
->>>>>>> upstream-new (v1.7.13-3-20261220)
                 // Fill the last column with the wheel so the pointer modes share a row.
                 if (index == INVERT_WHEEL && visibleControls.indexOf(PIN_POINTER) == menuColumns - 1)
                     visibleControls.add(menuColumns - 1, index);
