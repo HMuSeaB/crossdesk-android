@@ -957,11 +957,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             }
             public void displayResolution(RemoteDisplayResolutions.Mode mode){updateDisplayResolution(mode);}
             public void videoSettings(int field, int value) {
-                if (field != 0 && field != 1) return;
                 RemoteVideoSettings.Values old = MainActivity.this.videoSettings.selection;
                 RemoteVideoSettings.Values requested = new RemoteVideoSettings.Values(
-                        field == 0 ? value : old.quality, field == 1 ? value : old.frameRate);
-                int saveFields = field == 0 ? RemoteVideoSettings.SAVE_QUALITY : RemoteVideoSettings.SAVE_FRAME_RATE;
+                        field == 0 ? value : old.quality, field == 1 ? value : old.frameRate,
+                        field == 2 ? value : old.preference);
+                int saveFields = field == 0 ? RemoteVideoSettings.SAVE_QUALITY
+                        : field == 1 ? RemoteVideoSettings.SAVE_FRAME_RATE : RemoteVideoSettings.SAVE_PREFERENCE;
                 updateVideoSettings(requested, saveFields);
             }
             public void retryVideoSettings() {
