@@ -3,6 +3,9 @@ name: Upstream Watch & Auto Sync
 on:
   schedule:
     - cron: "0 2 * * *"
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       target_tag:
@@ -105,6 +108,16 @@ jobs:
               --title "${TITLE}" \
               --body "${BODY}"
           fi
+          # Supersede older sync PRs so they never stack up: only the
+          # newest upstream sync stays open.
+          gh pr list --state open --limit 100 --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"sync/upstream-\")) | select(.headRefName != \"${BRANCH}\") | .number" |
+          while read -r OLD_PR; do
+            [ -n "${OLD_PR}" ] || continue
+            echo "Closing superseded sync PR #${OLD_PR}"
+            gh pr close "${OLD_PR}" --delete-branch \
+              --comment "已被 ${TARGET_TAG} 的同步 PR 取代，自动关闭。" || true
+          done
           echo "created=true" >> "${GITHUB_OUTPUT}"
           echo "branch=${BRANCH}" >> "${GITHUB_OUTPUT}"
 
@@ -182,3 +195,20 @@ jobs:
             gh pr comment "${BRANCH}" --body-file /tmp/pr_comment.md
             exit 1
           fi
+
+      - name: Clean up stale sync branches
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OPEN_HEADS="$(gh pr list --state open --limit 100 --json headRefName --jq '.[].headRefName')"
+          git ls-remote --heads origin 'sync/upstream-*' | awk '{print $2}' | sed 's|refs/heads/||' |
+          while read -r BRANCH; do
+            [ -n "${BRANCH}" ] || continue
+            if printf '%s\n' "${OPEN_HEADS}" | grep -qx "${BRANCH}"; then
+              echo "Keeping ${BRANCH} (open PR)"
+            else
+              echo "Deleting stale sync branch ${BRANCH}"
+              git push origin --delete "${BRANCH}" || true
+            fi
+          done
