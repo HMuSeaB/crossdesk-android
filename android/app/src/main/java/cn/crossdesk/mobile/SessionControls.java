@@ -91,7 +91,7 @@ final class SessionControls extends FrameLayout {
     }
     private String menuPage="controls";
     private RemoteNetworkStatistics.Snapshot network=new RemoteNetworkStatistics().snapshot(0);
-    private RemoteVideoSettings settings=new RemoteVideoSettings();
+    private RemoteVideoSettings settings=new RemoteVideoSettings(1);
     private final java.util.List<SettingRow> settingRows=new java.util.ArrayList<>();
     private TextView[][] trafficCells;
     private LinearLayout[] trafficRows;
@@ -671,6 +671,7 @@ final class SessionControls extends FrameLayout {
             settingRows.add(new SettingRow(body,0,L10n.tr("画面质量"),new String[]{L10n.tr("低"),L10n.tr("中"),L10n.tr("高")},new int[]{0,1,2}));ui.gap(body,12);
             settingRows.add(new SettingRow(body,1,L10n.tr("画面采集帧率"),new String[]{"30 fps","60 fps","120 fps","144 fps"},new int[]{30,60,120,144}));ui.gap(body,12);
             settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
+<<<<<<< local-pro
         }
         if (page.equals("controls") && gameSession != null && !gameSession.isViewOnly()) {
             ui.gap(menu, 7);
@@ -679,6 +680,8 @@ final class SessionControls extends FrameLayout {
             browseFiles.setTextSize(14);
             browseFiles.setBackground(ui.background(ui.dark ? ui.control : 0xFFF0F0F2, 8));
             menu.addView(browseFiles, ui.size(-1, 34));
+=======
+>>>>>>> upstream-new (v1.7.13-4-20261221)
         }
         if (!filePage) {
             ui.gap(menu, 9);
