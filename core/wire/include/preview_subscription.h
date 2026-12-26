@@ -20,7 +20,11 @@ struct PreviewSubscription {
       0; // 0 pauses; 1/8 legacy previews; 15 negotiated preview; 60 interactive.
   int quality = 0;
   int frame_rate = 30;
+<<<<<<< local-pro
   int preference = 1;  // Pro: default quality-first (maintain resolution).
+=======
+  int preference = 0;
+>>>>>>> upstream-new (v1.7.13-4-20261221)
   bool audio = false;
   // v2 bounds are physical pixels. 0/0 restores the legacy source limit.
   int width = 0;
@@ -96,7 +100,7 @@ struct PreviewSubscription {
            result.fps != 15 && result.fps != 60) ||
           result.quality < 0 || result.quality > 2 ||
           !IsVideoFrameRate(result.frame_rate) ||
-          json.at("preference") > 2)
+          result.preference < 0 || result.preference > 2)
         return {};
       if (json.contains("audio")) {
         if (!json.at("audio").is_boolean())
