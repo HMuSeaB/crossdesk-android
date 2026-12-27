@@ -11,11 +11,19 @@ final class RemoteVideoSettings {
     static final String DEFAULT_QUALITY = "defaultVideoQuality";
     static final String DEFAULT_FRAME_RATE = "defaultVideoFrameRate";
     static final int SAVE_QUALITY = 1, SAVE_FRAME_RATE = 2, SAVE_PREFERENCE = 4;
+<<<<<<< local-pro
     // Pro: upstream removed the preference and hard-coded Balanced (2), which
     // drops resolution under pressure. Restore the choice, defaulting to
     // quality-first (1 = maintain resolution, drop frame rate first).
     static String[] preferences(){return new String[]{L10n.tr("帧率优先"),L10n.tr("画质优先"),L10n.tr("平衡")};}
+=======
+>>>>>>> upstream-new (v1.7.13-4-20261221)
 
+    static String[] preferences(){return new String[]{L10n.tr("帧率优先"),L10n.tr("画质优先"),L10n.tr("平衡")};}
+    static String[] details(){return new String[]{
+        L10n.tr("优先保持画面流畅，带宽或编码压力较大时会更积极地降低分辨率。"),
+        L10n.tr("始终保持较高分辨率，带宽不足时通过降低帧率来保证画面清晰度。"),
+        L10n.tr("兼顾清晰度和流畅度，只在持续压力下逐步降低分辨率。")};}
     static boolean validFrameRate(long rate) {
         return rate == 30 || rate == 60 || rate == 120 || rate == 144;
     }
@@ -44,7 +52,10 @@ final class RemoteVideoSettings {
                 defaults.getInt(DEFAULT_QUALITY, UNSET_QUALITY), defaults.getInt(DEFAULT_FRAME_RATE, 30));
         this.defaults = defaults;
     }
+<<<<<<< local-pro
     RemoteVideoSettings() { this(1, 1920); }
+=======
+>>>>>>> upstream-new (v1.7.13-4-20261221)
     RemoteVideoSettings(int preference){this(preference,1920);}
     RemoteVideoSettings(int preference,int displayLongEdge){
         this(preference, displayLongEdge, UNSET_QUALITY, 30);

@@ -13,8 +13,11 @@
 
 namespace crossdesk {
 
+<<<<<<< local-pro
 // Pro: preference is user-selected again (default 1, quality-first); the
 // upstream kAutomaticVideoPreference=2 (Balanced) hard-coding is removed.
+=======
+>>>>>>> upstream-new (v1.7.13-4-20261221)
 inline constexpr std::array<int, 4> kVideoFrameRates{30, 60, 120, 144};
 
 inline bool IsVideoFrameRate(int64_t fps) {
